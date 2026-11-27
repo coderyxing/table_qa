@@ -32,3 +32,11 @@
 ## 2026-11-23 原图复核
 
 再次直接查看图片：FeTaQA两项BLEU4确为65.70和16.92，单行R1/R2/RL为63.54/40.59/54.71。不能为了判定达标只选较低的16.92，也不能将实现口径不同的两项BLEU直接平均后称同口径目标。继续提高标准语料BLEU/ROUGE，同时保留评价实现、划分与容量限制。
+
+## 2026-11-27 原论文与公开实现核查
+
+[2D-TPE v3](https://arxiv.org/html/2409.19700v3)表3的68.19/65.70对应MiniCPM-2B-SFT主实验；Llama-3-8B-Instruct见表6，为71.39/67.31。图片模型标签与引用数值不完全对应。论文还从TableInstruct筛除结构错误及MiniCPM tokenizer计数超过4096的来源，不能直接与本项目保留超限失败的题集作同题比较。表2将FeTaQA称为Highlighted Cells QA，但仅凭此名称尚不能确定逐项输入是否使用标注单元格。
+
+[作者固定版本评价脚本](https://github.com/JinaLeejnl/2D-TPE/blob/68c741a419ca1b37794d87ca6733b621b045a85d/eval_scripts/eval_fetaqa.py)的Git blob为e343e25b97a6e02ddeec33a62d4064ba56bc954a。入口直接传字符串、未分词，且compute_bleu的labels收到预测、preds收到参考；函数内部再逐例调用sentence_bleu并取平均，使用method1平滑。这与本项目标准语料BLEU的方向、分词和聚合均不相同。尚无证据证明论文表中分数一定由该提交脚本产生，不能据此直接给论文结果重新定性。
+
+本次只核查公开来源，未运行作者模型、读取新确认/test答案或改写本项目评分。保留图片数值作为规划参考，不以换指标或挑选较低分数宣称达标；整体提分目标仍未完成。

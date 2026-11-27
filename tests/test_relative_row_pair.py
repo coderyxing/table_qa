@@ -74,6 +74,13 @@ class RelativePairTests(unittest.TestCase):
                 self.assertFalse(result['automatic_expansion'])
                 self.assertTrue((root/'paired-report-v2.json').exists())
                 self.assertFalse((root/'paired-report.json').exists())
+                # 同一真实验收契约也必须适用于标题组，而不是硬编码relative目录。
+                import shutil
+                shutil.copytree(root/'relative',root/'title')
+                proposals['title']={**proposals['relative'],'method':'wikitq-page-title-train-pilot-v1'}
+                title_result=report(root,candidate_arm='title')
+                self.assertIn('title',title_result['counts'])
+                self.assertNotIn('relative',title_result['counts'])
 
 
 if __name__=='__main__':unittest.main()

@@ -8,12 +8,14 @@ from tableqa.data import digest
 from scripts.run_r2_training_pilot import inputs
 
 
-def report(root, output_name='paired-report.json'):
+def report(root, output_name='paired-report.json', candidate_arm='relative'):
     """失败保留100分母，记录实际相邻模式使用量，不自动采用或扩采。"""
     if output_name not in ('paired-report.json','paired-report-v2.json'):
         raise ValueError('Explicit paired report filename required')
+    candidate_methods={'relative':'relative-rows-train-pilot-v1','title':'wikitq-page-title-train-pilot-v1'}
+    if candidate_arm not in candidate_methods:raise ValueError('Unknown paired candidate')
     proposals={};samples_by_arm={};scores={};counts={};configurations={}
-    for arm,expected in [('baseline','r2-real-train-pilot-v1'),('relative','relative-rows-train-pilot-v1')]:
+    for arm,expected in [('baseline','r2-real-train-pilot-v1'),(candidate_arm,candidate_methods[candidate_arm])]:
         folder=root/arm
         proposal,samples=inputs(folder)
         verification=json.loads((folder/'verification.json').read_text(encoding='utf-8'))
@@ -51,18 +53,19 @@ def report(root, output_name='paired-report.json'):
         counts[arm]={'attempted_sources':len(samples),'prepared':prepared,'qa_ok':ok,
                      'model_attempts_including_backend_or_context_failures':attempts,
                      'returned_model_responses':returned,'executed_relative_mode_sources':relative_questions}
-    if samples_by_arm['baseline']!=samples_by_arm['relative']:
+    if samples_by_arm['baseline']!=samples_by_arm[candidate_arm]:
         raise ValueError('Paired arms must have byte-equivalent canonical sources and order')
-    if configurations['baseline']!=configurations['relative']:
+    if configurations['baseline']!=configurations[candidate_arm]:
         raise ValueError('Paired models, adapters, decoding or call caps differ')
     samples=samples_by_arm['baseline']
-    changes=[{'id':s['id'],'baseline_score':a,'relative_score':b}
-             for s,a,b in zip(samples,scores['baseline'],scores['relative']) if a!=b]
+    score_key=candidate_arm+'_score'
+    changes=[{'id':s['id'],'baseline_score':a,score_key:b}
+             for s,a,b in zip(samples,scores['baseline'],scores[candidate_arm]) if a!=b]
     result={'scope':'new fixed WikiTQ train100 feasibility; not development or independent confirmation',
         'proposals':proposals,'samples_hash':digest(samples),
-        'paired_weak_answer_score':paired_accuracy(samples,scores['baseline'],scores['relative']),
-        'counts':counts,'official_corrected':sum(x['relative_score']>x['baseline_score'] for x in changes),
-        'official_regressed':sum(x['relative_score']<x['baseline_score'] for x in changes),
+        'paired_weak_answer_score':paired_accuracy(samples,scores['baseline'],scores[candidate_arm]),
+        'counts':counts,'official_corrected':sum(x[score_key]>x['baseline_score'] for x in changes),
+        'official_regressed':sum(x[score_key]<x['baseline_score'] for x in changes),
         'official_score_changes':changes,'semantic_review_completed_here':False,
         'teacher_chain_approved':False,'automatic_adoption':False,'automatic_expansion':False,
         'weight_training_started':False,'default_changed':False}

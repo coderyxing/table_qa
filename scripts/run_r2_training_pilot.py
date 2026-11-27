@@ -29,10 +29,28 @@ def inputs(root):
     require(digest(manifest) == p['source_manifest_hash'], 'Source manifest differs')
     for name, expected in manifest.items():
         require(sha(source/name) == expected, 'Executed source differs: '+name)
+    if p['method']=='wikitq-page-title-train-pilot-v1':
+        from tableqa.wikitq_context import load_title
+        metadata,registry,_=page_title_context(p,root)
+        for sample in samples:load_title(sample,metadata,registry)
     return p, samples
 
 
-def pipeline(proposal):
+def page_title_context(proposal, root):
+    """标题缓存局限于本组冻结目录，注册表每次使用前检查，不依赖可变共享缓存。"""
+    require(root is not None and set(proposal['groups'])=={'wikitq'}, 'Explicit Wiki title root required')
+    root=Path(root).resolve();config=proposal['page_title_context']
+    require(set(config)=={'metadata_root','registry','registry_sha256'},'Unknown page-title context settings')
+    paths=[]
+    for key in ('metadata_root','registry'):
+        rel=Path(config[key]);path=(root/rel).resolve()
+        require(not rel.is_absolute() and path.is_relative_to(root),'Title context escapes frozen arm root')
+        paths.append(path)
+    require(sha(paths[1])==config['registry_sha256'],'Official title registry changed')
+    return paths[0],load(paths[1]),paths[1]
+
+
+def pipeline(proposal, root=None):
     """每个冻结目录只选一种协议，不在采集过程中改提示或根据答案换路。"""
     if proposal['method'] == 'r2-real-train-pilot-v1':
         return (lambda s,m,c: prepare(s,m,c,'R2'), lambda s,p,m,c: answer(s,p,m,c,'R2'), cfg())
@@ -47,12 +65,22 @@ def pipeline(proposal):
         from tableqa.relative_rows import prepare as relative_prepare, answer as relative_answer
         from tableqa.operation_language import FOUR_TYPES_RELATIVE
         return relative_prepare, relative_answer, replace(cfg(), operation_protocol=FOUR_TYPES_RELATIVE)
+    if proposal['method']=='wikitq-page-title-train-pilot-v1':
+        from tableqa.wikitq_context import prepare as title_prepare, answer as title_answer, metadata_path
+        metadata,registry,registry_path=page_title_context(proposal,root)
+        def raw(sample):
+            require(sha(registry_path)==proposal['page_title_context']['registry_sha256'],'Title registry changed during execution')
+            path=(metadata/metadata_path(sample['table_id'])).resolve()
+            require(path.is_relative_to(metadata),'Title metadata escapes cache')
+            return path.read_bytes()
+        return (lambda s,m,c:title_prepare(s,m,c,raw(s),registry),
+                lambda s,p,m,c:title_answer(s,p,m,c,raw(s),registry),cfg())
     raise ValueError('Unknown frozen train-pilot method')
 
 
 def run(root):
     p, samples = inputs(root);approval = load(root/'authorization.json')
-    prepare_one, answer_one, settings = pipeline(p)
+    prepare_one, answer_one, settings = pipeline(p,root)
     require(approval.get('approved') is True and approval.get('proposal_hash') == p['proposal_hash'], 'Authorization differs')
     require(not (root/'results').exists(), 'Do not restart an existing pilot')
     require(not subprocess.check_output(['nvidia-smi', '--query-compute-apps=pid', '--format=csv,noheader'], text=True).strip(), 'GPU occupied')
@@ -85,7 +113,7 @@ def verify(root, official):
     from transformers import AutoTokenizer
     from tableqa.models import first_object_end
     p, samples = inputs(root)
-    prepare_one, answer_one, settings = pipeline(p)
+    prepare_one, answer_one, settings = pipeline(p,root)
     teacher_tok = AutoTokenizer.from_pretrained(p['models']['teacher']['model'], local_files_only=True)
     qa_tok = AutoTokenizer.from_pretrained(next(iter(p['models']['qa'].values()))['model'], local_files_only=True)
     for role, tok in [('teacher', teacher_tok), ('qa', qa_tok)]:
@@ -116,10 +144,14 @@ def verify(root, official):
         new_p = prepare_one(sample, teacher, settings);teacher.finished()
         stable_equal(new_p, old_p, ['status', 'operations', 'trace', 'evidence', 'failure', 'condition_audit'])
         trace_equal(new_p['generation_trace'], old_p['generation_trace']);metric_equal(new_p['metrics'], old_p['metrics'])
+        if p['method']=='wikitq-page-title-train-pilot-v1':
+            stable_equal(new_p,old_p,['public_context_identity','public_context_protocol','page_title_provenance','method_hash'])
         qa = Recorded(old_q['generation_trace'], qa_tok)
         new_q = answer_one(sample, new_p, qa, settings);qa.finished()
         stable_equal(new_q, old_q, ['status', 'answer', 'failure', 'failure_stage', 'initial_messages', 'method_hash'])
         trace_equal(new_q['generation_trace'], old_q['generation_trace']);metric_equal(new_q['metrics'], old_q['metrics'])
+        if p['method']=='wikitq-page-title-train-pilot-v1':
+            stable_equal(new_q,old_q,['public_context_identity','public_context_protocol'])
         rows.append(old_q)
     output = root/'weak-screen';require(not output.exists(), 'Preserve prior weak screen')
     output.mkdir()

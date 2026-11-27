@@ -1,5 +1,95 @@
 # Table-understanding 项目指南
 
+## 2026-11-27 标题v2进入后半程（最新实际观察，无新分数）
+
+原PID1747863/start1149686885持续实际存活，baseline100已重放，title50/100，仍run/title。当前有界只读观察session89873（最多10分钟，原进程终态即结束）尚在运行，可先write_stdin继续；观察器到期不代表实验终态，不重启模型。方案/源码/预算/输入均冻结未改，未开额外GPU任务。
+
+当前只能报告处理进度，不报中途命中作新成绩。完整生成后仍需title真实重放、两组官方按表配对报告、完整下载SHA及本地独立verify-page-title-pair-v2-local-20261127.py。HTML旁路覆盖审计未加入当前输入；四集独立成绩不变，整体目标未达。
+
+## 2026-11-27 标题组持续运行；训练池HTML只读覆盖审计完成
+
+原1747863/start1149686885持续实际存活，最新baseline100已重放/title33，仍run/title。当前不修改冻结源码、元数据或预算，不开新GPU任务，先等两组终态和独立验收。四集独立成绩及默认不变。
+
+scripts/audit_wikitq_html_flag_pool.py对既有官方train4096来源全部1126独立表执行严格读取规则，既不按题面/答案/分数挑表，也不给提取器传参考或模型输出。固定官方Git tree注册表在runs/wiki-html-flag-pool-audit-20261127/registry.json；Windows检出CRLF导致初次blob校验正确失败，随后git cat-file --batch导出原始对象字节到raw/并逐SHA验签，未放宽哈希、未覆盖旧检出文件。
+
+results/verification.json和cases.jsonl：1126原始HTML全验签；427表严格文本对齐，其中67表含2052条可识别旗标注释、对应池中277来源题（不一定问国籍，非可改对数量）。699不支持全部保留：合并261、alt缺失163、非空白文本差异152、形状不同122、嵌套1。此为结构提取覆盖率，不是语义链合格率、主评测或模型收益，不代替70%门槛、不自动扩大采集/训练。无模型生成、无默认接入；当前标题对照完全未变。
+
+原JSON缓存后来额外检出了这些train HTML供本次只读审计，先前只检出JSON的working-tree-verification是历史时点证据不覆盖。734回归727通过7可选跳过，runs/html-flag-pool-full-tests-20261127.log。docs/wikitq-html-flag-source-audit-20261127.md追加全池覆盖和限制。后续如研究图标输入需独立方案/冻结对照，不能把源审计当提分或直接注入现有运行。
+
+## 2026-11-27 原标题组继续；HTML图标严格只读工具完成CPU验收
+
+原1747863/start1149686885实际持续存活，最新基线100已重放/title4（以最新服务器观察为准），模型配置和输入仍原冻结标题v2。没有旁路HTML信息加入当前试跑，未产生新统计差值。
+
+新增独立tableqa/wikitq_html_flags.py，固定官方Gitblob/单个矩形无合并无嵌套表/全部CSV单元格文本空白归一化一致后才返回Flag_of_图像alt旁路注释。表头row_id=None、数据r/c保真，不访问链接，不改CSV，不映射国家别名；不声称覆盖任意图标或合并表。提取失败仅为该可选能力不支持，不硬拦截复杂合法模型计划。没有任何推理入口或public白名单调用该模块，inference_enabled/training_approved均false。
+
+4项新边界测试及全回归734项727通过7可选跳过，runs/html-flag-source-full-tests-20261127.log。实际已知train csv203/439原表blob670e63ffc427ac75b4ff8249ad96e9d3b18ef8ab及19x6全部文本对齐，工具复现17注释，runs/wiki-html-flag-audit-20261127/strict-parser-verification.json。只读源审计，无答案注入/模型生成/语义批准，不是全量覆盖率或提分证据。docs/wikitq-html-flag-source-audit-20261127.md追加能力和限制。当前先继续原标题队列及最终验收；四集独立成绩不变，目标未达。
+
+## 2026-11-27 标题v2原队列已接续标题组（最新运行状态）
+
+原PID1747863/start1149686885持续实际存活。基线100已全部生成，原队列verify阶段完成并于unix1795751872.388607切至run/title；最新title0（刚进入加载/检查阶段），不是完成或准确率。原观察session65431已按“切title即退出”条件正常结束，不能再对其write_stdin；下一次直接核查原PID、queue-status、title结果数及terminal，不重启模型。
+
+全部仍原固定100train/94表、模型/预算/官方标题不变；无额外训练/扩采/确认test/默认切换。标题组完成后还有真实重放、官方配对统计、完整归档SHA及本地verify-page-title-pair-v2-local-20261127.py独立复核，不能仅据基线阶段进度宣布提分。当前四集独立成绩不变，整体目标未达。
+
+## 2026-11-27 原标题队列运行中，另完成单表HTML图标来源审计
+
+原1747863/start1149686885仍持续存活，最近baseline73/title0，当前有界观察session65431（最多10分钟，切title或原进程退出即结束）可继续write_stdin；观察器结束不等于实验结束。标题v2配置、源码、数据未改，无本轮成绩。
+
+另只读核查已知train表csv/203-csv/439.html，官方固定提交7d455a5a707b96341ef72aff9428749d443d8aa9/blob670e63ffc427ac75b4ff8249ad96e9d3b18ef8ab原字节验签成功。HTML有17个国旗alt，CSV无国籍字段；HTML/CSV同19×6（含表头），无非1合并跨度，全部114单元格仅空白归一化后逐格文本一致，17图标已映射规范r/c坐标。runs/wiki-html-flag-audit-20261127及docs/wikitq-html-flag-source-audit-20261127.md。仅一个表的公开信息差异，不是全量频率/模型提分/解析器漏列或唯一低分原因；不按参考答案映射国家名称，不给链批准。
+
+图标未加入任何推理或训练，尤其未混入运行中的标题对照。未来若研究须独立、可推广规则/来源和新输入条件，保留CSV原值，不只挑此见证题。当前继续原标题试跑及终态验收；默认和四集独立成绩不变，目标未达。
+
+## 2026-11-27 标题原队列继续；目标图原始指标来源已复核（最新）
+
+原1747863/start1149686885实际持续存活，最近基线40/100、title0；只读观察session59518已按10分钟上限正常结束，最后快照baseline55/title0；观察器结束不代表模型队列结束，恢复需直接核查原1747863进程，勿再轮询已关闭的session59518，不开新模型、不改冻结配置。尚无本轮两组差值或新准确率；标题v2完整运行/验收沿原队列。
+
+等待期间核查目标图primary来源，docs/accuracy-goal-gap-audit-20261119.md新增2026-11-27部分及runs/benchmark-protocol-source-audit-20261127/verification.json：arxiv2409.19700v3表3的Hi68.19/Fe65.70是MiniCPM-2B-SFT主实验，图的Llama3-8B标签不对应；论文Llama3-8B表6为71.39/67.31，且从TableInstruct按结构和MiniCPM4096长度筛题。官方eval_fetaqa.py固定commit68c741a419ca1b37794d87ca6733b621b045a85d/blob e343e25b97a6e02ddeec33a62d4064ba56bc954a，main未分词并交换labels/preds，函数逐句sentence_bleu method1再均值，与项目标准语料BLEU不同。不能据公开脚本证明论文数字一定由该提交产生，也不能因论文任务名称Highlighted Cells QA直接断言具体gold输入。只记录可比性限制，不换评分/不选低分制造达标，不读新确认test。目标和四集独立成绩仍未变。
+
+## 2026-11-27 标题v2已通过服务器预检并启动（最新）
+
+GPU14独立目录/memory/tableqa/runs/page-title-pair-v2-20261127，原队列PID1747863/start1149686885，已实际写launch-observation；恢复先核查此原进程/queue/terminal，不重复启动或改冻结源码。首次启动时基线阶段开始，尚无新分数，不能把启动当成功。旧title原版仅CPU错误绑定未启动，旧relative1356529已完整结束不重启。
+
+v2服务器CPU实际通过100官方train重建、94 CSV和模型全文件/原Wiki适配器身份、两组首次计划消息和input_ids逐字一致，以及测试替身QA消息一致；protocol_hash现在是正确字符串f64e5a9eeed5ecceb1a7c60b5f7dc0b160e8e4af88e7031aa40cb3edb4d4dc51。两组最高3277/3284，均0超3584。528部署payload逐SHA核验，418源码配置；zip54bc320dd2ec88af9c8af8c8d00d780b5d8c604b4d1f80710e186c3c82fea57d，launcher3caae2437fba8cda98ffce495b2b069738132b8647cb4cfb5659940ffe54018c。
+
+本地runs/page-title-pair-v2-execution-20261127保存authorization、server-preflight、server-deployment-verification、launch-observation。torch2.5.1+cu124/transformers4.57.5/peft0.13.2/safetensors0.7.0。新100train/94表、原32B+原Wiki3B、共享一次修复，每臂300总600尝试；无warmup/训练权重/扩采/dev确认test，默认不改。先baseline run/verify→title run/verify→标题配对统计，验收器正确使用records_replayed等实际字段。输入只增官方title，四类操作/提示/原表保持，不混relative。
+
+后续需两组完整真实token/解码/消息/状态重放、官方配对按表CI，完整下载SHA及本地独立复核。runs/verify-page-title-pair-v2-local-20261127.py已准备并语法检查，未执行，不当完成；其base指向v2目录，要求原terminal page_title_pair_verified/exit0，不借用旧relative统计修复状态。新成绩尚无，四集独立成绩仍不变，整体目标未达。
+
+## 2026-11-27 标题对照重新冻结v2，尚未启动GPU（最新）
+
+原page-title-pair-20261127仅部署并完成CPU来源/模型/token检查，无GPU启动；预检结果protocol_hash被循环局部expected字典覆盖，不能视为合法启动凭证，原报告与目录保留、不覆盖。源码preflight_relative_row_pair已改为独立expected_protocol_hash；新v2源码仅此一个文件改变，题目/注册表/模型/推理配置逐项保持，不能重跑旧目录或手改原报告冒充通过。
+
+新本地runs/page-title-pair-v2-ready-20261127及page-title-pair-v2-execution-20261127。protocol f64e5a9eeed5ecceb1a7c60b5f7dc0b160e8e4af88e7031aa40cb3edb4d4dc51；418源码配置/528payload zip全SHA核验，zip54bc320dd2ec88af9c8af8c8d00d780b5d8c604b4d1f80710e186c3c82fea57d，launcher3caae2437fba8cda98ffce495b2b069738132b8647cb4cfb5659940ffe54018c。samples_hash290395631898b5d98aaf877c7c536b01befd77c8d6dea1f8e1edd7d953b7025f，仍新100题/94表，最高3277/3284，均预算内。新v2尚未上传/服务器预检/启动；下一步独立目录/memory/tableqa/runs/page-title-pair-v2-20261127先查不存在再部署，重做CPU预检并确认protocol_hash是上面的字符串后才可启动。
+
+旧title原版protocol7d55ebbc...、zip29e80eeb...仅历史失败的预检绑定版本，不拿旧server-preflight.json授权新运行。runs/verify-page-title-pair-local-20261127.py仅准备且base仍原版，后续复制为v2路径后用，不误用原路径。没有新模型输出或成绩，四集独立成绩不变，目标未达。
+
+## 2026-11-27 标题候选真实运行/重放接口CPU验收完成（最新，尚无新GPU）
+
+run_r2_training_pilot.pipeline新增显式wikitq-page-title-train-pilot-v1分派，必须提供本组冻结root与metadata_root/registry/registry_sha256，拒绝路径越界；inputs在加载权重前逐条验证元数据。注册表每次调用复核，raw Gitblob由wikitq_context在prepare/QA各自复核；不依赖运行外部可变共享缓存。两组仍原four-types-v2，不混relative，不改默认。
+
+新增tests/test_page_title_runtime.py验证真实批量入口规划/QA、注册表和元数据执行中变化拒绝、路径隔离/缺少root拒绝。verify新增标题公共上下文/来源和方法hash重放比对。report_page_title_pair.py复用已修正真实records_replayed/recorded_attempts/groups统计契约，报告函数支持明确title候选且保留原relative默认行为；补充title目录分派测试，旧归档使用自身冻结源码不变。
+
+runs/page-title-pair-cpu-v2-20261127/runtime-cpu-verification.json实际通过100来源的新批量pipeline闭环，全部计划消息与QA消息hash逐字等于原CPU预检，context identity各自一致。200测试替身响应、真实生成0，不是准确率或教师轨迹。730全回归723通过7可选跳过，runs/page-title-runtime-full-tests-20261127.log；随后新增标题统计分派分支相关6项再次通过。
+
+下一步完成本候选source/proposal/模型/元数据冻结、服务器CPU官方来源/模型身份/实际token检查及新启动器，再运行已说明最多600次尝试的同来源对照。当前尚未冻结部署/启动GPU，不把接口完成当成绩；原队列全部结束勿重启。四集独立成绩及默认不变，整体目标未达。
+
+## 2026-11-27 官方标题新来源CPU配对验收完成（最新，无新GPU）
+
+新入口scripts/prepare_page_title_pair.py完成。复用已验官方Wiki4096池，排除原百题/currentQA512/既有评测表及刚结束relative新百题整表，1012条Wiki来源身份参与隔离，剩1710。seed official-page-title-new-train-pair-20261127按身份hash固定新100题/94表，不按题型/答案/分数/长度选题。题ID/表ID/结构/cell-bag均无重叠。
+
+最新候选runs/page-title-pair-cpu-v2-20261127，samples_hash与初版CPU完全相同；94份官方标题元数据原字节/固定提交Gitblob验签，registry和metadata打包在候选目录。两组仍原R2/four-types-v2，不混relative；原32B首轮输入max3277/title3284，均0超3584，未来实际修复/QA超限仍须保留。200计划+200QA测试替身闭环，只做真实入口消息及token计数，真实模型生成0。严格逐条验证规划/QA系统指令与证据不变，仅title/table_title字段值不同。初次加强检查误把QA字段也当title而失败，已按真实QA table_title修正并补回归，不改源码输入或放宽差异范围；v2完整CPU再次实际通过。
+
+标题候选尚未GPU冻结/部署/服务器预检/运行，不把CPU闭环当新准确率。下一步补齐独立运行与统计入口，使用真实records_replayed等验收契约，完成冻结和服务器官方来源/模型/token核验后才启动。最多两组600尝试，无权重训练/扩采/dev确认test/默认切换；不恢复旧已结束队列，不使用相邻模式。四集独立成绩不变，目标未达。
+
+## 2026-11-27 相邻行配对已完整归档及本地独立验收（最新终态）
+
+原1356529/start1141866996已退出，两组100均生成并真实重放；原末尾统计因误读passed而exit1，原terminal/log原字节保留。已按预置driver完成独立统计v2，postprocess-status phase relative_row_pair_statistics_v2_verified/exit0，零新生成，冻结推理源码未改。不要重启原队列或将原terminal改为成功；下文运行中快照均过时。
+
+新Wiki train100/94表，基线45%→relative47%，+2pp按表CI[-6.86,+10.89]pp，官方12改对/10改错，不采用、不扩采、不在同百题叠提示。准备93→87，16题成功执行relative，其中6命中、5改对/0改错，属候选自选子组不能当因果增益；新增准备失败9/恢复3，净多6。弱命中上限47%不达70%，无语义/训练批准。
+
+实际410尝试/409响应，基线207、候选203（含1上下文超限）；原总分母均100。基线token223753/11339，候选账本因异常未知故null；模型后端1552.7115/1419.2941秒，非含加载的端到端，不能因候选失败多而更快就称效率改善。
+
+本地runs/relative-row-pair-execution-20261126/final-verified，656payload逐SHA一致，zip SHA81669d24fa059af41ce51dbae0deb641e2b1feb0a5022d248c3bb6ec1cd9e830。local-independent-replay.json证实200计划+200QA实际token/解码/消息/执行及官方配对报告全复现，原字节保持；不冒充本地权重审计。paired-answer-diagnostic.json及docs/relative-row-pair-results-20261127.md。默认与四集独立成绩不变，目标未达。下一步转官方标题输入候选，在另行固定、排除当前研究表及QA训练表的train来源上做独立对照，不混相邻、不运行旧确认/test。
+
 ## 2026-11-26 原配对已进入候选；末尾统计契约错误已准备独立修复（最新）
 
 原1356529/start1141866996仍存活，baseline100完成且服务器真实重放完成（records_replayed100、recorded_attempts207），已切relative，最新relative25/100，其中2条prepared计划实际执行relative模式，仅能力使用证据非正确率。注意旧verify输出没有passed字段，不能用v['passed']观察。尚无两组最终差值，本地独立重放未开始，原推理队列不可重启。
