@@ -61,7 +61,8 @@ def mechanism_report(predictions):
     for p in predictions:
         for e in p.get("errors",[]): errors[e["message"]]+=1
         if p.get("errors"): first[str(p["errors"][0]["step"])]+=1
-        for op in p.get("operations",[]): kinds[op["op"]]+=1
+        # 新版按四类公开接口计数，旧运行仍按其原始算子统计。
+        for op in p.get("operation_chain", p.get("operations",[])): kinds[op["op"]]+=1
     return {"error_messages":dict(errors),"first_failure_step":dict(first),"operation_counts":dict(kinds),
             "note":"First failure is observed execution/format error, not necessarily first semantic error."}
 

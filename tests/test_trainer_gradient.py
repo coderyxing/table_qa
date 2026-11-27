@@ -7,6 +7,7 @@ import importlib.util
 import tempfile
 import types
 import unittest
+from unittest.mock import patch
 
 AVAILABLE=all(importlib.util.find_spec(p) is not None for p in ['torch','transformers','accelerate'])
 
@@ -44,7 +45,7 @@ class TrainerGradientTests(unittest.TestCase):
     # 建立受控的玩具 Trainer，比较完整批次与梯度累积的参数更新。
     # 输入：model（生成后端）；root（工作根目录）；micro；accumulation。
     # 相关调用：make_typed_trainer_class({'answer_weight': 2}, True)、make_typed_trainer_class。
-    def trainer(self,model,root,micro=1,accumulation=2):
+    def trainer(self,model,root,micro=1,accumulation=2,observe=False):
         from transformers import TrainingArguments
         from tableqa.training import make_typed_trainer_class
         args=TrainingArguments(output_dir=root,use_cpu=True,per_device_train_batch_size=micro,
@@ -52,8 +53,26 @@ class TrainerGradientTests(unittest.TestCase):
              lr_scheduler_type='constant',max_grad_norm=0,weight_decay=0,
              report_to=[],save_strategy='no',logging_strategy='no',disable_tqdm=True,
              remove_unused_columns=False)
-        return make_typed_trainer_class({'answer_weight':2},True)(
+        return make_typed_trainer_class({'answer_weight':2,'record_actual_exposure':observe},True)(
             model=model,args=args,train_dataset=self.rows(),data_collator=self.collate)
+
+    def test_actual_exposure_counts_successful_backward_and_supervised_tokens(self):
+        """真实反向传播后按来源计数；失败的backward不能冒充已训练样本。"""
+        with tempfile.TemporaryDirectory() as root:
+            trainer=self.trainer(self.model,root,micro=2,accumulation=1,observe=True)
+            batch=self.collate(self.rows());batch['source_keys']=[('hitab','a'),('hitab','b')]
+            trainer.training_step(self.model,batch)
+            self.assertEqual(trainer.actual_microbatches,1)
+            observed=trainer.actual_source_exposure
+            self.assertEqual(observed[('hitab','a')]['record_exposures'],1)
+            self.assertEqual(observed[('hitab','a')]['target_tokens'],2)
+            self.assertEqual(observed[('hitab','b')]['target_tokens'],1)
+            batch=self.collate(self.rows());batch['source_keys']=[('hitab','a'),('hitab','b')]
+            with patch.object(trainer.accelerator,'backward',side_effect=RuntimeError('failed backward')):
+                with self.assertRaisesRegex(RuntimeError,'failed backward'):
+                    trainer.training_step(self.model,batch)
+            self.assertEqual(trainer.actual_microbatches,1)
+            self.assertEqual(observed[('hitab','a')]['record_exposures'],1)
 
     # 回归用例：test_actual_accumulated_gradient_and_logged_loss_equal_full_batch
     # 应成立：torch.allclose(actual, reference_gradient, atol=1e-07, rtol=1e-06)

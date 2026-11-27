@@ -3,6 +3,7 @@
 """Executable experiment settings and bounded one-factor manifest generation."""
 from dataclasses import asdict
 from .inference import Settings,compact_state
+from .operation_language import FOUR_TYPES
 
 
 # 由实验模式设置默认开关，再严格检查显式覆盖参数。
@@ -57,6 +58,7 @@ def manifest():
         r["run_id"]=f"exp-{i:04d}"; r["status"]="planned"
         if r['mode']=='B5_no_blocks': r['equivalent_to']='B3; reuse B3 result with matched seed/budget'
         r["prediction_settings"]=asdict(settings(r["mode"],**r.get("settings",{})))
+        r["prediction_settings"]["operation_protocol"] = FOUR_TYPES
         if r.get("parameter") in {"max_block","max_repairs"}:
             r["prediction_settings"][r["parameter"]]=r["value"]
     return runs

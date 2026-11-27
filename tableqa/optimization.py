@@ -6,6 +6,7 @@ from itertools import combinations
 import json
 import math
 from .core import TableState, run_plan, ExecutionError
+from .operation_language import ATOMIC, encode_operations, validate_task_operations
 
 
 # 在训练记录使用外部候选前，核对其子序列关系、反馈保护及重放等价。
@@ -41,7 +42,7 @@ def optimize_operations(state, operations, max_candidates=4096, preserve_kinds=(
         raise ValueError('Positive integer candidate budget required')
     original, _ = run_plan(state, operations)
     signature = original.signature()
-    protected=set(preserve_kinds)|{'answer'}
+    protected=set(preserve_kinds)|{'answer', 'abstract'}
     required = {i for i, op in enumerate(operations) if op['op'] in protected or op.get('requires_feedback')}
     optional = [i for i in range(len(operations)) if i not in required]
     best = deepcopy(operations); best_indices = list(range(len(operations))); attempted = 0
@@ -84,7 +85,7 @@ def effective_fixed_blocks(operations, max_size=4):
     from .distillation import blocks
     out = []
     for group in blocks(operations, max_size):
-        if group[-1]['op'] == 'answer':
+        if group[-1]['op'] in {'answer', 'abstract'}:
             if len(group) > 1: out.append(group[:-1])
             out.append(group[-1:])
         else: out.append(group)
@@ -99,7 +100,8 @@ def effective_fixed_blocks(operations, max_size=4):
 def state_cost_partition(sample, operations, tokenizer, max_size=4, max_length=4096,
                          input_weight=1., output_weight=1., call_overhead=128.,
                          state_sensitive=True, allow_validation=False, max_output_tokens=512,
-                         typed_quantities=False, semantic_extract=False, tool_demonstrations=False):
+                          typed_quantities=False, semantic_extract=False, tool_demonstrations=False,
+                          operation_protocol=ATOMIC):
     """Shortest-path teacher partition; students learn termination from the targets.
 
     Only source training/explicit validation trajectories are allowed. At test time
@@ -107,6 +109,8 @@ def state_cost_partition(sample, operations, tokenizer, max_size=4, max_length=4
     Weights define a token-cost proxy, not measured GPU seconds.
     """
     from .inference import context, system_prompt
+    encode_operations(operations, operation_protocol)
+    validate_task_operations(operations, sample['task'], operation_protocol)
     from .quantities import uses_quantities
     from .semantic_columns import uses_extraction
     if uses_quantities(operations) and not typed_quantities:
@@ -120,7 +124,7 @@ def state_cost_partition(sample, operations, tokenizer, max_size=4, max_length=4
     if type(max_output_tokens) is not int or max_output_tokens<1:raise ValueError('Positive output-token bound required')
     if any(type(v) not in (int,float) or not math.isfinite(v) or v < 0 for v in (input_weight,output_weight,call_overhead)):
         raise ValueError('Cost weights must be finite and nonnegative')
-    if not operations or operations[-1].get('op') != 'answer': raise ValueError('Complete teacher trajectory required')
+    if not operations or operations[-1].get('op') not in {'answer', 'abstract'}: raise ValueError('Complete teacher trajectory required')
     state = TableState.from_table(sample['table']); states = [state]
     for op in operations:
         state, _ = run_plan(state, [op]); states.append(state)
@@ -132,16 +136,17 @@ def state_cost_partition(sample, operations, tokenizer, max_size=4, max_length=4
         # 输入：view_state。
         def input_tokens(view_state):
             messages = [{'role':'system','content':system_prompt('B5', typed_quantities, semantic_extract,
-                        tool_demonstrations)}, {'role':'user','content':
-                context(sample,view_state,operations[:i],mode='B5',max_block=max_size)}]
+                        tool_demonstrations, operation_protocol)}, {'role':'user','content':
+                context(sample,view_state,operations[:i],mode='B5',max_block=max_size,
+                        operation_protocol=operation_protocol)}]
             return len(tokenizer.apply_chat_template(messages, tokenize=True, add_generation_prompt=True))
         actual_input = input_tokens(states[i])
         objective_input = actual_input if state_sensitive else input_tokens(states[0])
         for j in range(i+1,min(n,i+max_size)+1):
             group = operations[i:j]
             if any(o.get('requires_feedback') for o in group[1:]): continue
-            if any(o['op']=='answer' for o in group) and len(group)!=1: continue
-            target = json.dumps({'operations':group},ensure_ascii=False)
+            if any(o['op'] in {'answer', 'abstract'} for o in group) and len(group)!=1: continue
+            target = json.dumps({'operations':encode_operations(group, operation_protocol)},ensure_ascii=False)
             output_tokens = len(tokenizer.encode(target,add_special_tokens=False))+1  # EOS
             if actual_input + output_tokens > max_length or output_tokens>max_output_tokens: continue
             edges[(i,j)] = {'start':i,'end':j,'input_tokens':actual_input,'objective_input_tokens':objective_input,
@@ -160,6 +165,8 @@ def state_cost_partition(sample, operations, tokenizer, max_size=4, max_length=4
         edge=edges.get((cursor,cursor+len(group)));fixed_edges.append(edge);cursor+=len(group)
     fixed_cost=sum(e['cost'] for e in fixed_edges) if all(e is not None for e in fixed_edges) else None
     return grouped, {'policy':'state_cost_dp' if state_sensitive else 'state_blind_cost_dp',
+        'operation_protocol':operation_protocol,
+        'cost_scope':'table_preparation_only; measure row descriptions and QA separately online',
         'boundaries':bounds,'cost':distance[n],'fixed_control_cost':fixed_cost,'selected_edges':selected_edges,
         'feasible_edges':[edges[k] for k in sorted(edges)],
         'optimal_in_feasible_partition_space':True,'uses_future_teacher_trajectory_offline':True,

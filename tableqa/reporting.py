@@ -48,8 +48,11 @@ def freeform_texts(predictions,samples):
         if prediction['status'] not in {'ok','failed'}:raise ValueError('Invalid freeform prediction status')
         answer=prediction.get('answer') if prediction['status']=='ok' else ''
         failed+=prediction['status']=='failed'
-        if isinstance(answer,list):answer=' '.join(map(str,answer))
-        elif not isinstance(answer,str):invalid+=prediction['status']=='ok';answer=''
+        # FeTaQA协议要求非空字符串。列表/数字不能在指标阶段被悄悄
+        # 拼成答案；否则推理端拒绝的格式会在离线报告中获得有效分数。
+        if not isinstance(answer,str) or not answer.strip():
+            invalid+=prediction['status']=='ok'
+            answer=''
         hypotheses.append(answer);references.append(reference)
     return {'keys':keys,'hypotheses':hypotheses,'references':references,'failures':failed,'invalid_answer_text':invalid}
 
@@ -71,7 +74,7 @@ def freeform_metrics(predictions,samples):
     values={key+'_f1':sum(r[key].fmeasure for r in per_example)/len(per_example) for key in ['rouge1','rouge2','rougeL']}
     return {"sacrebleu":score.score,"sacrebleu_signature":str(bleu.get_signature()),**values,
             'n':len(hypotheses),'failures':aligned['failures'],'invalid_answer_text':aligned['invalid_answer_text'],
-            'metric_protocol':'freeform-auto-v2; corpus BLEU; macro ROUGE F1; failure-inclusive',
+            'metric_protocol':'freeform-auto-v3; strict nonempty string; corpus BLEU; macro ROUGE F1; failure-inclusive',
             'metric_scales':{'sacrebleu':'0..100','rouge1_f1':'0..1','rouge2_f1':'0..1','rougeL_f1':'0..1'},
             'metric_packages':{'sacrebleu':sacrebleu.__version__,'rouge-score':importlib.metadata.version('rouge-score')},
             'human_factual_consistency':None,'semantic_correctness_proven':False,

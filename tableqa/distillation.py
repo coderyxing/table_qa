@@ -3,6 +3,7 @@
 """Conservative, replay-verified rewrites and explicit feedback boundaries."""
 from copy import deepcopy
 from .core import ExecutionError, run_plan, TableState
+from .operation_language import ATOMIC, FOUR_TYPES, encode_operations, validate_task_operations
 
 
 # 尝试有限删步与合并规则，每个候选都须在当前原表上保持完整执行签名。
@@ -52,7 +53,7 @@ def blocks(operations: list[dict], max_size=4) -> list[list[dict]]:
         if op.get("requires_feedback", False) and current:
             result.append(current); current = []
         current.append(op)
-        if len(current) == max_size or op["op"] == "answer":
+        if len(current) == max_size or op["op"] in {"answer", "abstract"}:
             result.append(current); current = []
     if current: result.append(current)
     return result
@@ -65,9 +66,16 @@ def blocks(operations: list[dict], max_size=4) -> list[list[dict]]:
 # 异常约束：Quantity supervision requires the explicit typed_quantities prompt
 def build_records(sample, operations, mode="B5", max_size=4, allow_validation=False, *,
                   compression_policy='legacy', partition=None, prepared_operations=None,
-                  typed_quantities=False, semantic_extract=False, tool_demonstrations=False):
+                  typed_quantities=False, semantic_extract=False, tool_demonstrations=False,
+                  operation_protocol=ATOMIC, prediction=None):
     from .inference import context, system_prompt,compact_state
-    SYSTEM=system_prompt(mode, typed_quantities, semantic_extract, tool_demonstrations)
+    SYSTEM=system_prompt(mode, typed_quantities, semantic_extract, tool_demonstrations, operation_protocol)
+    if operation_protocol == FOUR_TYPES and mode not in {'B0', 'B1'} and prediction is None:
+        raise ValueError('v2 supervision requires the complete row-abstract/QA prediction, not only operations')
+    if mode not in {'B0', 'B1'}:
+        # 压缩前确认整条来源链可表示，不能通过删掉不支持操作伪装成协议转换成功。
+        encode_operations(operations, operation_protocol)
+        validate_task_operations(operations, sample['task'], operation_protocol)
     from .quantities import uses_quantities
     if mode not in {'B0', 'B1'} and uses_quantities(operations) and not typed_quantities:
         raise ValueError('Quantity supervision requires the explicit typed_quantities prompt')
@@ -78,7 +86,7 @@ def build_records(sample, operations, mode="B5", max_size=4, allow_validation=Fa
     if sample["split"] not in permitted: raise ValueError("Training records require train split; validation must be explicitly enabled")
     if sample['task']=='freeform' and mode not in {'B0','B1'}:
         from .review import review_approved
-        if not review_approved(sample,operations=operations):
+        if not review_approved(sample,prediction if operation_protocol == FOUR_TYPES else None,operations=operations):
             raise ValueError('Freeform operation supervision requires a hash-bound dual human review')
     state = TableState.from_table(sample["table"])
     if compression_policy not in {'legacy','search','guarded_search'}:raise ValueError('Unknown compression policy')
@@ -88,7 +96,7 @@ def build_records(sample, operations, mode="B5", max_size=4, allow_validation=Fa
         from .optimization import verify_subsequence_rewrite
         verify_subsequence_rewrite(state,operations,prepared_operations)
         if compression_policy=='guarded_search':
-            protected={'filter','sort','select','group_aggregate','answer'}
+            protected={'filter','sort','select','group_aggregate','answer','abstract'}
             if [o for o in operations if o['op'] in protected]!=[o for o in prepared_operations if o['op'] in protected]:
                 raise ValueError('Guarded compression removed a question-dependent operation')
         ops=deepcopy(prepared_operations)
@@ -112,37 +120,59 @@ def build_records(sample, operations, mode="B5", max_size=4, allow_validation=Fa
     # 用当前公开快照构造下一步训练或推理的提示。
     def prompt():
         return context(sample, state, history if compact_state(mode) else full_trace,
-                       mode, max_block=max_size if mode in {"B4", "B5"} else 1)
+                       mode, max_block=max_size if mode in {"B4", "B5"} else 1,
+                       operation_protocol=operation_protocol)
+    # 监督目标与线上解析、历史提示共享转换器；底层重放仍使用原子操作。
+    def record(kind, target, user_prompt=None):
+        if 'operations' in target:
+            target = {'operations': encode_operations(target['operations'], operation_protocol)}
+        return _record(sample, kind, SYSTEM, prompt() if user_prompt is None else user_prompt,
+                       target, operation_protocol)
     if mode not in {"B0", "B1"}:
         for block in grouped:
             # Answer is trained separately, from the exact pre-answer state.
             pending = []
             for op in block:
-                if op["op"] == "answer":
+                if op["op"] in {"answer", "abstract"}:
                     if pending:
-                        records.append(_record(sample, "block", SYSTEM, prompt(), {"operations": pending}))
+                        records.append(record("block", {"operations": pending}))
                         state, steps = run_plan(state, pending); full_trace += steps; history += pending; pending = []
-                    records.append(_record(sample, "answer", SYSTEM, prompt(), {"operations": [op]}))
+                    records.append(record("block" if op['op'] == 'abstract' else "answer", {"operations": [op]}))
                     state, steps = run_plan(state, [op]); full_trace += steps; history.append(op)
                 else: pending.append(op)
             if pending:
-                records.append(_record(sample, "block", SYSTEM, prompt(), {"operations": pending}))
+                records.append(record("block", {"operations": pending}))
                 state, steps = run_plan(state, pending); full_trace += steps; history += pending
     elif mode == "B0":
-        records.append(_record(sample, "answer", SYSTEM, context(sample, state, [], mode), {"answer": sample["reference"]}))
+        records.append(record("answer", {"answer": sample["reference"]},
+                              context(sample, state, [], mode, operation_protocol=operation_protocol)))
     else:
         rationale = sample.get("teacher_rationale")
         if not rationale: raise ValueError("B1 requires separately generated teacher_rationale, not operation JSON relabelled as CoT")
-        records.append(_record(sample, "answer", SYSTEM, context(sample, state, [], mode),
-                               {"rationale": rationale, "answer": sample["reference"]}))
+        records.append(record("answer", {"rationale": rationale, "answer": sample["reference"]},
+                              context(sample, state, [], mode, operation_protocol=operation_protocol)))
+    if operation_protocol == FOUR_TYPES and mode not in {'B0', 'B1'}:
+        from .row_abstracts import replay_postprocessing
+        if prediction['operations'] != operations:
+            raise ValueError('Source prediction and supplied preparation operations differ')
+        post = replay_postprocessing(sample, ops, prediction)
+        for row in records:
+            row['stage'] = 'plan'
+        for item in post:
+            if item['accepted']:
+                records.append({'id': sample['id'], 'dataset': sample['dataset'], 'split': sample['split'],
+                                'kind': 'answer' if item['phase'] == 'qa' else 'block',
+                                'stage': item['phase'], 'operation_protocol': FOUR_TYPES,
+                                'messages': item['messages'], 'target': item['response']['text']})
     return records
 
 
 # 封装单条训练记录，保存样本身份、监督类型、消息与目标 JSON。
 # 输入：sample（规范样本记录）；kind；system；prompt；target。
 # 返回形式含：字段 id、dataset、split、kind、messages、target。
-def _record(sample, kind, system, prompt, target):
+def _record(sample, kind, system, prompt, target, operation_protocol=ATOMIC):
     import json
     return {"id": sample["id"], "dataset": sample["dataset"], "split": sample["split"], "kind": kind,
+            "operation_protocol": operation_protocol,
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}],
             "target": json.dumps(target, ensure_ascii=False)}

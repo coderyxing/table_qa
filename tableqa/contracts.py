@@ -90,7 +90,7 @@ class ObligationTracker:
             if not 0<=start<end<=len(question) or not isinstance(quote,str) or not quote.strip() or question[start:end]!=quote:
                 raise ContractError('Condition quote does not match its question span')
             operation=item.get('operation')
-            if not isinstance(operation,dict) or operation.get('op') not in {'filter','project','sort','select','derive','group_aggregate','answer'}:
+            if not isinstance(operation,dict) or operation.get('op') not in {'filter','project','sort','select','derive','group_aggregate','answer','abstract'}:
                 raise ContractError('Condition must bind a whitelisted operation')
             if operation.get('op')=='answer' and 'value' in operation:
                 raise ContractError('Literal final answers are not condition obligations')
@@ -136,7 +136,7 @@ class ObligationTracker:
             lost=(set(state.columns)-retained)|(writes(operation)&set(state.columns))
         endangered={c.key for c in pending if c.required_columns&lost}
         if endangered:raise ContractError(f'Operation removes columns required by pending conditions: {sorted(endangered)}')
-        if kind=='answer' and pending:
+        if kind in {'answer', 'abstract'} and pending:
             raise ContractError(f'Answer omits declared conditions: {sorted(c.key for c in pending)}')
         return replace(self,fulfilled=self.fulfilled|frozenset(matched)),matched
 

@@ -11,6 +11,7 @@ import platform
 import subprocess
 import sys
 from .data import read_jsonl, write_jsonl, digest
+from .operation_language import ATOMIC, FOUR_TYPES, PROTOCOLS, encode_operations
 
 
 # 创建父目录后保存 UTF-8 JSON，为元数据与报告提供统一写入入口。
@@ -53,6 +54,7 @@ def main(argv=None):
     q=sub.add_parser("predict"); q.add_argument("data"); q.add_argument("config"); q.add_argument("output"); q.add_argument("--resume",action="store_true")
     q=sub.add_parser("evaluate"); q.add_argument("data"); q.add_argument("predictions"); q.add_argument("output")
     q=sub.add_parser("build-records"); q.add_argument("data"); q.add_argument("predictions"); q.add_argument("output"); q.add_argument("--mode",default="B5"); q.add_argument("--max-block",type=int,default=4); q.add_argument("--validation-records",action="store_true")
+    q.add_argument('--operation-protocol',choices=PROTOCOLS,default=FOUR_TYPES)
     q.add_argument('--compression-policy',choices=['legacy','search','guarded_search'],default='legacy')
     q.add_argument('--typed-quantities', action='store_true', help='Enable the experimental quantity conversion prompt')
     q.add_argument('--semantic-extract', action='store_true', help='Use extract-v1 source-copy operation prompt')
@@ -105,7 +107,7 @@ def main(argv=None):
             tokenizer=AutoTokenizer.from_pretrained(args.tokenizer,local_files_only=True)
         if args.compression_policy!='legacy' and args.mode not in {'B3','B4','B5','B5_no_blocks'}:
             raise ValueError('Search requires a compressed supervision mode')
-        out=[]; rejected=[]; optimization=[]
+        out=[]; rejected=[]; optimization=[]; protocol_rejections=[]
         for pred in read_jsonl(args.predictions):
             sample=data[(pred["dataset"],pred["id"])]
             expected_split="validation" if args.validation_records else "train"
@@ -118,6 +120,14 @@ def main(argv=None):
                 rejected.append(sample["id"]); continue
             if args.mode not in {'B0','B1'} and not audit_trajectory(sample,pred)['decision'].startswith('accepted_'):
                 rejected.append(sample['id']); continue
+            if args.mode not in {'B0','B1'}:
+                from .core import ExecutionError
+                try:
+                    encode_operations(pred['operations'], args.operation_protocol)
+                except ExecutionError as exc:
+                    rejected.append(sample['id'])
+                    protocol_rejections.append({'dataset':sample['dataset'],'id':sample['id'],'reason':str(exc)})
+                    continue
             if args.mode=="B1":
                 response=json.loads(pred["responses"][-1]["text"])
                 sample={**sample,"teacher_rationale":response["rationale"]}
@@ -135,17 +145,25 @@ def main(argv=None):
                     partition,partition_report=state_cost_partition(sample,prepared,tokenizer,args.max_block,
                         state_sensitive=args.partition_policy=='state_cost',allow_validation=args.validation_records,
                         max_output_tokens=args.max_target_tokens,typed_quantities=args.typed_quantities,
-                        semantic_extract=args.semantic_extract,tool_demonstrations=args.tool_demonstrations)
+                        semantic_extract=args.semantic_extract,tool_demonstrations=args.tool_demonstrations,
+                        operation_protocol=args.operation_protocol)
                 optimization.append({'dataset':sample['dataset'],'id':sample['id'],
                                      'compression':compression_report,'partition':partition_report})
-            out.extend(build_records(sample,pred["operations"],args.mode,args.max_block,args.validation_records,
+            compiled = build_records(sample,pred["operations"],args.mode,args.max_block,args.validation_records,
                 compression_policy=args.compression_policy,partition=partition,prepared_operations=prepared,
                 typed_quantities=args.typed_quantities,semantic_extract=args.semantic_extract,
-                tool_demonstrations=args.tool_demonstrations))
+                tool_demonstrations=args.tool_demonstrations,operation_protocol=args.operation_protocol,
+                prediction=pred)
+            for row in compiled:
+                row.update(source_operation_protocol=pred.get('operation_protocol', ATOMIC),
+                           source_candidate_hash=digest(pred['operations']))
+            out.extend(compiled)
         write_jsonl(args.output,out)
         # 保存逐条结构化产物到 args.output + '.optimization.jsonl'，供后续重放或审核读取。
         write_jsonl(args.output+'.optimization.jsonl',optimization)
         save(args.output+".filter.json",{"rejected_ids":rejected,"records":len(out),"semantic_correctness_proven":False,
+            'operation_protocol':args.operation_protocol,
+            'protocol_rejections':protocol_rejections,
             'compression_policy':args.compression_policy,'partition_policy':args.partition_policy,'tokenizer':args.tokenizer,
             'typed_quantities':args.typed_quantities,'semantic_extract':args.semantic_extract,
             'tool_demonstrations':args.tool_demonstrations})
@@ -231,6 +249,8 @@ def predict_command(args):
     from .experiments import settings
     from .inference import predict
     cfg=json.loads(Path(args.config).read_text(encoding="utf-8"))
+    # 把当前 CLI 默认协议写入身份配置，避免续跑元数据遗漏实际使用的语言版本。
+    cfg.setdefault('settings', {}).setdefault('operation_protocol', FOUR_TYPES)
     # 读取结构化输入：args.data，保留原有样本身份字段。
     data=read_jsonl(args.data); keys=[(r["dataset"],r["id"]) for r in data]
     if len(keys)!=len(set(keys)): raise ValueError("Duplicate dataset/id in prediction input")
@@ -246,7 +266,9 @@ def predict_command(args):
     save(meta,{**run_metadata,"identity":identity,"data_hash":digest(data)})
     # 按已读取配置构造生成后端，实际模型身份和预算由该配置登记。
     model=make_model(cfg["model_config"]); done={(r["dataset"],r["id"]) for r in previous}
-    options=dict(cfg.get("settings",{})); mode=options.pop("mode",cfg.get("mode","B5")); s=settings(mode,**options)
+    options=dict(cfg.get("settings",{})); mode=options.pop("mode",cfg.get("mode","B5"))
+    options.setdefault('operation_protocol', FOUR_TYPES)
+    s=settings(mode,**options)
     if cfg.get("benchmark") and cfg["model_config"].get("cache"):
         raise ValueError("Benchmark forbids response cache")
     if cfg.get("benchmark"):
@@ -273,7 +295,7 @@ def demo(directory):
     from .inference import predict
     from .experiments import settings
     from .distillation import compress,build_records
-    from .core import TableState
+    from .core import TableState, run_plan
     from .evaluation import evaluate
     sample=example("wikitq","train","synthetic-medals","demo-table",
           ["Year","Country","Medal"],[[2021,"A","Gold"],[2022,"B","Gold"],[2023,"A","Gold"],[2019,"B","Gold"]],
@@ -283,12 +305,21 @@ def demo(directory):
          {"op":"filter","column":"c2","cmp":"eq","value":"Gold"},
          {"op":"group_aggregate","by":["c1"],"aggregations":[{"fn":"count","as":"total"}]},
          {"op":"select","mode":"extreme","column":"total","which":"max"},
-         {"op":"answer","columns":["c1"]}]
-    pred=predict(sample,ReplayModel([{"operations":ops}]),settings("A4"))
+         {"op":"abstract"}]
+    # 这里只是可复核回放：用程序构造预置摘要，真实模型实验不能将它冒充 LLM 输出。
+    from .row_abstracts import source_rows, spelling
+    prepared, _ = run_plan(TableState.from_table(sample['table']), ops)
+    descriptions = source_rows(sample, prepared, ops)
+    summaries = [{'rows': [{'row_id': r['row_id'],
+                        'text': '; '.join(f"{f['header']}={spelling(f['value'])}" for f in r['fields'])}
+                       for r in descriptions[i:i+1]]} for i in range(len(descriptions))]
+    pred=predict(sample,ReplayModel([{"operations":encode_operations(ops,FOUR_TYPES)},*summaries,{'answer':['A']}]),
+                 settings("A4",operation_protocol=FOUR_TYPES))
     # 保存逐条结构化产物到 root / 'examples.jsonl'，供后续重放或审核读取。
     root=Path(directory); write_jsonl(root/"examples.jsonl",[sample]); write_jsonl(root/"predictions.jsonl",[pred])
     # 保存逐条结构化产物到 root / 'records.jsonl'，供后续重放或审核读取。
-    write_jsonl(root/"records.jsonl",build_records(sample,ops))
+    write_jsonl(root/"records.jsonl",build_records(sample,ops,operation_protocol=FOUR_TYPES,prediction=pred))
     save(root/"report.json",{"fixture_only":True,"metrics":evaluate([pred],[sample]),
+         "operation_protocol":FOUR_TYPES,
          "compressed_operations":compress(TableState.from_table(sample["table"]),ops)})
     print(json.dumps({"fixture_only":True,"status":pred["status"],"answer":pred["answer"],"output":str(root)},ensure_ascii=False))

@@ -197,6 +197,8 @@ def render_packet(packet):
             parts += ['</tr>']
         parts += ['</table></div><h3>操作与来源</h3><pre>',
                   esc(json.dumps({'operations': p.get('operations', []), 'evidence': p.get('evidence', []),
+                                   'row_abstracts': p.get('row_abstracts', []),
+                                   'summary_qa_trace': [t for t in p.get('generation_trace', []) if t['phase'] != 'plan'],
                                   'source_highlighted_cells': s.get('highlighted_cells', []),
                                   'failure': p.get('failure')}, ensure_ascii=False, indent=2)),
                   '</pre></article>']

@@ -199,10 +199,12 @@ class ThesisExperiments(unittest.TestCase):
                   "reference": ["1"]}
         declarations = {"conditions": [{"id": "count", "question_span": [0, 8], "quote": "How many",
                                         "operation": count}], "row_domains": {"count": ["r1"]}}
-        candidate = {"operations": [restrict, count, answer]}
-        baseline = teacher_prediction(sample, ReplayModel([candidate, candidate]), "row_domains", declarations)
+        from tableqa.operation_language import FOUR_TYPES_V1 as FOUR_TYPES, encode_operations
+        candidate = {"operations": encode_operations([restrict, count, answer], FOUR_TYPES)}
+        baseline = teacher_prediction(sample, ReplayModel([candidate, candidate]), "row_domains", declarations,
+                                      operation_protocol=FOUR_TYPES)
         review = teacher_prediction(sample, ReplayModel([candidate]), "llm_review", declarations,
-                                    ReplayModel([{"allow": True}]))
+                                    ReplayModel([{"allow": True}]), operation_protocol=FOUR_TYPES)
         self.assertEqual(baseline["status"], "failed")
         self.assertEqual(review["answer"], [1])
         judgments = [{"dataset": "wikitq", "id": "t", "candidate_hash": baseline["attempts"][0]["candidate_hash"],

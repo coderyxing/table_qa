@@ -12,6 +12,7 @@ from .data import digest
 from .evaluation import diagnostic_score, quantile
 from .experiments import settings
 from .inference import parse, predict
+from .operation_language import ATOMIC, FOUR_TYPES, decode_operations, encode_operations
 
 
 TEACHERS = ("fixed", "dynamic", "conditions", "row_domains", "no_repair", "llm_review")
@@ -22,7 +23,7 @@ REVIEW_THRESHOLD = 0.05
 # 输入：question（原题文本）；conditions。
 # 返回形式含：bound。
 # 异常约束：Expected a condition object
-def bind_condition_quotes(question, conditions):
+def bind_condition_quotes(question, conditions, operation_protocol=ATOMIC):
     """Locate exact quotations before handing declarations to the strict tracker."""
     bound = []
     for condition in conditions:
@@ -36,7 +37,8 @@ def bind_condition_quotes(question, conditions):
             raise ContractError("Condition quote does not occur in the question")
         if question.find(quote, start + 1) >= 0:
             raise ContractError("Condition quote is ambiguous; use a longer unique quote")
-        bound.append({**condition, "question_span": [start, start + len(quote)]})
+        bound.append({**condition, "question_span": [start, start + len(quote)],
+                      "operation": decode_operations([condition["operation"]], operation_protocol)[0]})
     if bound:
         ObligationTracker.from_question(question, bound)
     return bound
@@ -47,11 +49,14 @@ def bind_condition_quotes(question, conditions):
 # 相关调用：digest、run_plan、reviewer.generate。
 # 返回形式含：result / 2 项组成的结果。
 # 异常约束：Unknown teacher group or missing second-stage model
-def teacher_prediction(sample, model, group, declarations, reviewer=None):
+def teacher_prediction(sample, model, group, declarations, reviewer=None, *, operation_protocol=FOUR_TYPES,
+                       summary_batch_size=1, max_summary_calls=64, max_summary_chars=8192):
     if group not in TEACHERS or (group == "llm_review" and reviewer is None):
         raise ValueError("Unknown teacher group or missing second-stage model")
     cfg = settings("A2" if group == "fixed" else "A4",
-                   max_repairs=int(group != "no_repair"))
+                   max_repairs=int(group != "no_repair"), operation_protocol=operation_protocol,
+                   summary_batch_size=summary_batch_size,max_summary_calls=max_summary_calls,
+                   max_summary_chars=max_summary_chars)
     tracker = None
     unresolved = ["Condition extraction marked unresolved"] if declarations.get("unresolved") else []
     conditions = declarations.get("conditions", [])
@@ -104,7 +109,7 @@ def teacher_prediction(sample, model, group, declarations, reviewer=None):
                 attempt["execution_rejected"] = True
                 raise
             prompt = {"question": sample["question"], "table": sample["table"],
-                      "operations": operations, "rule_rejection": str(exc)}
+                      "operations": encode_operations(operations, operation_protocol), "rule_rejection": str(exc)}
             before = perf_counter()
             entry = {"allowed": False, "candidate_hash": attempt["candidate_hash"]}
             reviews.append(entry)
@@ -286,10 +291,17 @@ def compare_partition_targets(fixed, constrained):
         by_source = {}
         for row in records:
             key = (row["dataset"], row["id"])
-            by_source.setdefault(key, []).append(json.loads(row["target"])["operations"])
+            value = json.loads(row["target"])
+            if 'operations' in value:
+                by_source.setdefault(key, []).append(value['operations'])
         return by_source
 
     left, right = targets(fixed), targets(constrained)
+    def post_targets(records):
+        return [(r['dataset'],r['id'],r.get('stage'),r['messages'],r['target']) for r in records
+                if 'operations' not in json.loads(r['target'])]
+    if post_targets(fixed) != post_targets(constrained):
+        raise ValueError('Partition comparison changed row abstracts or QA supervision')
     if not left or set(left) != set(right):
         raise ValueError("Compare fixed and constrained labels on the same nonempty sources")
     changed = []

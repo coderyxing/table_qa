@@ -1,6 +1,10 @@
 # 配置文件阅读说明
 
+**当前采用：** `active_method.json` 配合 `scripts/run_selected_representation.py`，禁用模型摘要；WikiTQ、TabFact 选择 `template`，FeTaQA 选择 `table`。详见[运行说明](../docs/current-selected-method.md)。下述 `teacher.json`、`student_predict.json` 保留摘要实验的配置，不是当前选定路线；其中旧适配器也不是本次对照新训练的检查点。
+
 配置采用标准 JSON，字段解释集中在本说明及对应加载入口中。
+
+第三章 teacher.json、student_predict.json 的 settings.operation_protocol 当前为 `four-types-v2`，限定四类操作并允许动态组合，摘要请求之后分别生成逐行文本和最终 QA。summary_batch_size 默认为 1，max_summary_calls 为 64，计入摘要修复尝试；max_summary_chars 为每行 8192。旧终止读出回放显式设为 `four-types-v1`，原子协议为 `atomic-v6`；旧适配器不因改配置自动具备新语言能力。第四章 tableqa.thesis 的查询计划不使用这一开关。详见 docs/chapter3-four-operation-types.md。
 
 | 文件 | 入口及作用 |
 |---|---|

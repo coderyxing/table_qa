@@ -11,6 +11,7 @@ from copy import deepcopy
 from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 import json
+import re
 from typing import Any
 
 
@@ -25,10 +26,33 @@ class ExecutionError(ValueError):
 def number(value: Any) -> Decimal:
     if isinstance(value, bool) or value is None:
         raise ExecutionError(f"Not a number: {value!r}")
-    text = str(value).strip().replace(",", "")
+    text = str(value).strip()
+    # 仅处理无歧义的显示差异：Unicode负号、符号后的横向空格和分组三位数字。
+    # 不能直接删除所有逗号："1,2"可能是小数或列表，绝不能静默变为12。
+    if text.startswith('\N{MINUS SIGN}'):
+        text = '-' + text[1:]
+    text = re.sub(r'^([+-])[ \u00a0\u202f\u2009]+(?=[0-9.])',r'\1',text)
     percent = text.endswith("%")
+    body = (text[:-1] if percent else text).strip()
+    sign = '[+-]?'
+    suffix = r'(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?'
+    if ',' in body:
+        # 支持西式及印度式明确分组，最后一组必须恰好三位。
+        western = sign + r'[0-9]{1,3}(?:,[0-9]{3})+' + suffix
+        indian = sign + r'[0-9]{1,2}(?:,[0-9]{2})*,[0-9]{3}' + suffix
+        if not (re.fullmatch(western,body) or re.fullmatch(indian,body)):
+            raise ExecutionError(f"Ambiguous numeric value: {value!r}")
+        body = body.replace(',','')
+    elif re.search(r'[ \u00a0\u202f\u2009]',body):
+        if not re.fullmatch(sign+r'[0-9]{1,3}(?:[ \u00a0\u202f\u2009]+[0-9]{3})+'+suffix,body):
+            raise ExecutionError(f"Ambiguous numeric value: {value!r}")
+        body = re.sub(r'[ \u00a0\u202f\u2009]','',body)
+    if body.casefold().lstrip('+-') in {'nan','snan','inf','infinity'}:
+        raise ExecutionError('Non-finite number')
+    if not re.fullmatch(r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?',body):
+        raise ExecutionError(f"Ambiguous numeric value: {value!r}")
     try:
-        n = Decimal(text[:-1] if percent else text)
+        n = Decimal(body)
     except InvalidOperation as exc:
         raise ExecutionError(f"Ambiguous numeric value: {value!r}") from exc
     if not n.is_finite():
@@ -69,6 +93,8 @@ class TableState:
     answer: Any = None
     # 使用独立终止标记，合法空答案或 None 值不应被误判为尚未读出。
     answered: bool = False
+    # v2 仅表示表格准备完成；逐行摘要与 QA 完成前 answered 仍为 False。
+    abstracts_ready: bool = False
 
     # 由原始矩阵建立 c/r 坐标及逐单元格来源，拒绝不规则行。
     # 输入：table（原始表头与行矩阵）。
@@ -98,16 +124,21 @@ class TableState:
                   "rows": self.rows, "answered": self.answered}
         if headers is not None:
             result["original_headers"] = {f"c{i}": h for i, h in enumerate(headers) if f"c{i}" in self.columns}
+        if self.abstracts_ready:
+            result['abstracts_ready'] = True
         return result
 
     # 为当前值、来源、证据和答案构造确定性签名，供重放等价检查。
     def signature(self) -> str:
         # Ignore derived row IDs; include cell lineage and predicate evidence.
-        return json.dumps({"columns": self.columns, "rows": self.rows,
+        value = {"columns": self.columns, "rows": self.rows,
                            "lineage": [ {c: sorted(self.lineage[r][c]) for c in self.columns}
                                        for r in self.row_ids],
                            "evidence": sorted(self.evidence), "answer": self.answer,
-                           "answered": self.answered}, sort_keys=True, ensure_ascii=False)
+                           "answered": self.answered}
+        if self.abstracts_ready:
+            value['abstracts_ready'] = True
+        return json.dumps(value, sort_keys=True, ensure_ascii=False)
 
 
 # 递归提取表达式树读取的列，供依赖与来源传播使用。
@@ -120,6 +151,33 @@ def expression_columns(expr: Any) -> set[str]:
     return set().union(*(expression_columns(x) for x in expr.get("args", [])))
 
 
+def aggregate_parameters(op: dict) -> tuple[list[str], list[dict]]:
+    """在扫描行/形成分组前检查聚合声明，空行域也不能绕过算子约束。
+
+    这里只检查明确的容器、函数、输入列和输出名，不推断题意或自动
+    修补模型计划。count仍按既有语义计行；旧原子接口的空column保留
+    为count(*)兼容形式，四类公开接口继续使用其更严格的独立参数校验。
+    """
+    by, aggs = op.get('by', []), op.get('aggregations')
+    if (not isinstance(by, list) or any(not isinstance(c, str) or not c for c in by) or
+            not isinstance(aggs, list) or not aggs or any(not isinstance(a, dict) for a in aggs)):
+        raise ExecutionError('Invalid aggregate parameters')
+    for agg in aggs:
+        fn, column, name = agg.get('fn'), agg.get('column'), agg.get('as')
+        if fn not in ('count', 'sum', 'mean', 'min', 'max'):
+            raise ExecutionError('Unsupported aggregation')
+        if not isinstance(name, str) or not name:
+            raise ExecutionError('Invalid aggregate output names')
+        if fn != 'count' and (not isinstance(column, str) or not column):
+            raise ExecutionError('Numeric aggregation requires an input column')
+        if fn == 'count' and column is not None and not isinstance(column, str):
+            raise ExecutionError('Invalid aggregate input column')
+    names = list(by) + [a['as'] for a in aggs]
+    if len(names) != len(set(names)):
+        raise ExecutionError('Invalid aggregate output names')
+    return by, aggs
+
+
 # 返回一个操作的读取列集合，提前检查引用是否可用。
 # 输入：op。
 def reads(op: dict) -> set[str]:
@@ -129,9 +187,12 @@ def reads(op: dict) -> set[str]:
     if kind in {"filter", "sort", "select"}:
         return {op["column"]} if "column" in op else set()
     if kind == "group_aggregate":
-        return set(op.get("by", [])) | {a["column"] for a in op["aggregations"] if a.get("column")}
+        by, aggs = aggregate_parameters(op)
+        return set(by) | {a['column'] for a in aggs if a.get('column')}
     if kind == "derive":
         return expression_columns(op["expression"])
+    if kind == 'abstract':
+        return set(op.get('columns', []))
     if kind == "answer":
         assertion=op.get('assert',{})
         return set(op.get("columns", [])) | ({assertion['column']} if assertion.get('kind')=='cell' else set()) | expression_columns(assertion.get('expression'))
@@ -144,7 +205,8 @@ def writes(op: dict) -> set[str]:
     if op["op"] == "derive":
         return {op["as"]}
     if op["op"] == "group_aggregate":
-        return {a["as"] for a in op["aggregations"]}
+        _, aggs = aggregate_parameters(op)
+        return {a['as'] for a in aggs}
     return set()
 
 
@@ -152,28 +214,42 @@ def writes(op: dict) -> set[str]:
 # 输入：state（当前执行状态）；operations（白名单操作序列）。
 # 异常约束：Answer must terminate a block
 def validate_plan(state: TableState, operations: list[dict]) -> None:
+    def error(message, index):
+        # 静态拒绝同样必须携带真实位置，供短反馈定位；不改变拒绝条件。
+        exc = ExecutionError(message)
+        exc.operation_index = index
+        return exc
     available = set(state.columns)
     for i, op in enumerate(operations):
-        required = reads(op)
+        try:
+            required = reads(op)
+        except ExecutionError as exc:
+            # 静态聚合校验也保留真实步骤号，避免修复反馈误指向第零步。
+            exc.operation_index = i
+            raise
         if not required <= available:
-            raise ExecutionError(f"Step {i}: unavailable columns {sorted(required - available)}")
+            raise error(f"Step {i}: unavailable columns {sorted(required - available)}", i)
         if op["op"] == "project":
             kept = set(op["columns"])
             # Account for columns that will be created later.
             created: set[str] = set()
             needed: set[str] = set()
-            for later in operations[i + 1:]:
-                needed |= reads(later) - created
-                created |= writes(later)
+            for j, later in enumerate(operations[i + 1:], start=i + 1):
+                try:
+                    needed |= reads(later) - created
+                    created |= writes(later)
+                except ExecutionError as exc:
+                    exc.operation_index = j
+                    raise
             if (needed & available) - kept:
-                raise ExecutionError(f"Projection removes future dependency: {(needed & available) - kept}")
+                raise error(f"Projection removes future dependency: {sorted((needed & available) - kept)}", i)
             available = kept
         elif op["op"] == "group_aggregate":
             available = set(op.get("by", [])) | writes(op)
         else:
             available |= writes(op)
-        if op["op"] == "answer" and i != len(operations) - 1:
-            raise ExecutionError("Answer must terminate a block")
+        if op["op"] in {"answer", "abstract"} and i != len(operations) - 1:
+            raise error("Answer must terminate a block", i)
 
 
 # 递归计算白名单算术、比较、布尔和条件表达式，限制操作及参数类型。
@@ -239,6 +315,8 @@ def execute(state: TableState, op: dict, track_evidence: bool = True) -> TableSt
     # 状态快照同时包含值、行 ID 和来源；任一操作抛错时，调用方仍持有完整旧状态。
     if s.answered:
         raise ExecutionError("Cannot operate after answer")
+    if s.abstracts_ready:
+        raise ExecutionError('Cannot change the table after requesting row abstracts')
     kind = op.get("op")
     required = reads(op)
     if not required <= set(s.columns):
@@ -268,6 +346,14 @@ def execute(state: TableState, op: dict, track_evidence: bool = True) -> TableSt
         elif kind == "filter":
             # 数值常量先于逐行匹配校验，因此空表也不能让错误常量悄悄通过。
             c, cmp = op["column"], op["cmp"]
+            # 在扫描前校验比较符，空表也不能让未知参数伪装成执行成功。
+            if cmp not in {"eq", "ne", "gt", "ge", "lt", "le", "contains",
+                           "not_contains", "is_null", "is_number", "in", "not_in"}:
+                raise ExecutionError(f"Unknown comparator {cmp}")
+            # 文本子串否定仍属于关键行筛选，不增加公开操作类型。
+            # 与既有 contains 使用相同的字符串化与大小写折叠，保持互补。
+            if cmp == "not_contains" and op.get("type", "text") != "text":
+                raise ExecutionError("not_contains requires text type")
             invalid_number = op.get("invalid_number", "error")
             if invalid_number not in {"error", "skip"}:
                 raise ExecutionError("Invalid numeric filter policy")
@@ -294,6 +380,7 @@ def execute(state: TableState, op: dict, track_evidence: bool = True) -> TableSt
                     try: number(a); return True
                     except ExecutionError: return False
                 if cmp == "contains": return str(b).casefold() in str(a).casefold()
+                if cmp == "not_contains": return str(b).casefold() not in str(a).casefold()
                 if cmp in {'in','not_in'}:
                     if not isinstance(b,list): raise ExecutionError('Membership requires a list literal')
                     if op.get('type','text')=='number':
@@ -334,17 +421,50 @@ def execute(state: TableState, op: dict, track_evidence: bool = True) -> TableSt
         elif kind == "select":
             # first/last 依赖当前行序，extreme 依赖数值；极值分支保留所有并列行。
             mode = op.get("mode", "extreme")
-            if mode in {"first", "last"}:
+            if mode == 'relative':
+                # 一次原子选择同时定位锚点和目标，不在被筛成单行的状态上猜邻居。
+                # 只读取当前域；不复活已删除行、不推断并列名次，也不跳过空值。
+                if set(op) - {'op', 'mode', 'column', 'value', 'offset', 'requires_feedback'}:
+                    raise ExecutionError('Relative selection accepts only column, value and offset')
+                value, offset = op.get('value'), op.get('offset')
+                if not isinstance(value, str) or not value:
+                    raise ExecutionError('Relative anchor value must be nonempty text')
+                if type(offset) is not int or offset == 0:
+                    raise ExecutionError('Relative offset must be a nonzero integer')
+                c = op['column']
+                anchors = [i for i, row in enumerate(s.rows)
+                           if str(row[c]).casefold() == value.casefold()]
+                if len(anchors) != 1:
+                    raise ExecutionError('Relative selection requires exactly one current anchor')
+                contribute({c})
+                target = anchors[0] + offset
+                retain([target] if 0 <= target < len(s.rows) else [])
+            elif mode == 'rows':
+                # 显式当前行ID选取，不执行隐藏lookup/derive。保持当前表序，
+                # 重复/未知ID必须报错，不能复制行来改变后续计数。
+                if set(op)-{'op', 'mode', 'row_ids', 'requires_feedback'}:
+                    raise ExecutionError('Explicit row selection accepts only row_ids')
+                ids = op.get('row_ids')
+                if (not isinstance(ids, list) or any(not isinstance(rid, str) or not rid for rid in ids)
+                        or len(set(ids)) != len(ids)):
+                    raise ExecutionError('row_ids must be distinct nonempty strings')
+                wanted = set(ids)
+                unknown = wanted-set(s.row_ids)
+                if unknown:
+                    raise ExecutionError('Unknown current row IDs: '+str(sorted(unknown)[:8]))
+                retain([i for i, rid in enumerate(s.row_ids) if rid in wanted])
+            elif mode in {"first", "last"}:
                 n = op.get("n", 1)
                 if not isinstance(n, int) or n < 0: raise ExecutionError("Invalid first n")
                 retain(list(range(min(n, len(s.rows)))) if mode=='first' else list(range(max(0,len(s.rows)-n),len(s.rows))))
             elif mode == "extreme":
                 c = op["column"]
+                # 参数是否合法不依赖行数；空表也不能跳过极值方向检查。
+                which = op.get("which", "max")
+                if which not in {"min", "max"}: raise ExecutionError("Invalid extreme")
                 contribute({c})
                 values = [number(row[c]) for row in s.rows]
                 if values:
-                    which = op.get("which", "max")
-                    if which not in {"min", "max"}: raise ExecutionError("Invalid extreme")
                     target = min(values) if which == "min" else max(values)
                     retain([i for i, v in enumerate(values) if v == target])
             else: raise ExecutionError("Unsupported selection mode")
@@ -358,9 +478,8 @@ def execute(state: TableState, op: dict, track_evidence: bool = True) -> TableSt
             s.columns.append(name)
         elif kind == "group_aggregate":
             # 聚合产生 g 开头的新行 ID；每个输出单元格继续指向实际参与的原始单元格。
-            by, aggs = op.get("by", []), op["aggregations"]
+            by, aggs = aggregate_parameters(op)
             names = list(by) + [a["as"] for a in aggs]
-            if len(names) != len(set(names)) or not aggs: raise ExecutionError("Invalid aggregate output names")
             contribute(required)
             groups: dict[str, list[int]] = {}
             for i, row in enumerate(s.rows):
@@ -393,6 +512,14 @@ def execute(state: TableState, op: dict, track_evidence: bool = True) -> TableSt
                         lin[name] = set().union(*(s.lineage[s.row_ids[i]][c] for i in indices))
                 out_rows.append(row); out_ids.append(rid); out_lineage[rid] = lin
             s.columns, s.rows, s.row_ids, s.lineage = names, out_rows, out_ids, out_lineage
+        elif kind == 'abstract':
+            # 读入全部保留字段，禁止第四类偷偷再做一次未声明的删列或直接给答案。
+            if set(op) - {'op', 'columns', 'requires_feedback'}:
+                raise ExecutionError('Abstract request accepts only current columns')
+            if 'columns' in op and op['columns'] != s.columns:
+                raise ExecutionError('Abstract request must cover all current columns in order')
+            contribute(set(s.columns))
+            s.abstracts_ready = True
         elif kind == "answer":
             cols = op.get("columns", [])
             if 'assert' in op:

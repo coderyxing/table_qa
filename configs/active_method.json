@@ -1,0 +1,8 @@
+{
+  "method": "selected-representation-v1",
+  "model_summary_enabled": false,
+  "representations": {"wikitq": "template", "tabfact": "template", "fetaqa": "table"},
+  "selection_basis": "2026-11-12 fixed development comparisons; observed best, not proven optimal",
+  "teacher_model": {"backend": "local", "model": "/memory/tableqa/models/Qwen2.5-32B-Instruct-5ede1c97", "device_map": "balanced", "max_input_tokens": 3584, "max_new_tokens": 512, "seed": 42},
+  "qa_model": {"backend": "local", "model": "/memory/tableqa/models/Qwen2.5-3B-Instruct-aa8e7253", "device_map": {"": 0}, "max_input_tokens": 3584, "max_new_tokens": 512, "seed": 42}
+}

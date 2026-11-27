@@ -1,6 +1,14 @@
 # 思维链引导与高效表格问答研究工程
 
+**推荐入口已修正（2026-11-23）：** `scripts/run_selected_representation.py` 默认读取 `configs/retained_method_20261123.json`，使用32B规划、按WikiTQ/TabFact/FeTaQA/HiTab分别加载已保留的3B LoRA；启动前核验适配器文件hash。原三集走R2，HiTab保留独立层次表管线，模型摘要关闭。`configs/active_method.json` 仍保留11月12日未微调表示对照，仅显式选择时使用。运行方式、历史分数及复现边界见[当前采用方案](docs/current-selected-method.md)。
+
+**准确率提升实验进行中：** 原三集及HiTab的一次独立确认已结束，后续探索和学生蒸馏仍未完成。HiTab预算救援的52%仅为原开发策略重建，显式行ID协议也尚未采用；二者均不在推荐默认中。最新真实队列、结果和验收边界以[项目状态](AGENTS.md)为准，下文旧分数属于各自冻结实验。
+
 实现两条共用执行器的路线：依赖约束与证据保留的表格操作链；保守压缩、状态依赖分块与LoRA序列蒸馏。
+
+**2026-11-12 操作接口修订：** 第三章限定 `Delete_unrelated_column`、`Groupby_or_sortby_column`、`Select_key_rows`、`Generate_key_rows_abstract` 四类，由模型按需选择和组合；第四章保留长表查询计划。新 CLI、样例配置和合成 demo 使用 `four-types-v2`：程序执行表格准备后，模型逐行生成文本证据，独立 QA 再依据全部描述回答。旧终止读出回放显式选择 `four-types-v1`，原子回放选择 `atomic-v6`。行级输入、来源、预算与验证边界见[行级摘要与 QA](docs/chapter3-row-abstract-qa.md)。参数、训练／推理一致性及旧轨迹使用边界见[四类接口说明](docs/chapter3-four-operation-types.md)。下列历史结果仍属于各自冻结协议，旧适配器需重新训练才可用于新版接口。
+
+**2026-11-12 开发表示对照：** 已完成100表WikiTQ dev三组真实对照和独立验收，表格／模板／模型摘要准确率为35%／37%／18%；当前模型摘要流程没有提分证据。逐字校验与AI审计效度问题、成本及采用决策见[完整开发结果](docs/chapter3-representation-development-results.md)。
 
 **当前可运行：** 无GPU的执行器/协议测试、合成演示、三数据集适配、模型推理入口、训练记录构建、LoRA训练入口、实验清单、泛化划分、预算工具、机制报告及案例审核清单。
 

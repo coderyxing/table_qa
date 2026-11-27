@@ -9,6 +9,6 @@
     "max_new_tokens": 1024,
     "seed": 42
   },
-  "settings": {"max_block": 4, "max_operations": 8, "max_repairs": 1},
+  "settings": {"operation_protocol": "four-types-v2", "max_block": 4, "max_operations": 8, "max_repairs": 1, "summary_batch_size": 1, "max_summary_calls": 64},
   "benchmark": true
 }

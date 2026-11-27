@@ -8,5 +8,5 @@
     "max_new_tokens": 1536,
     "seed": 42
   },
-  "settings": {"dependency": true, "evidence": true, "max_repairs": 1}
+  "settings": {"operation_protocol": "four-types-v2", "dependency": true, "evidence": true, "max_repairs": 1, "summary_batch_size": 1, "max_summary_calls": 64}
 }

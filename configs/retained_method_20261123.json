@@ -1,0 +1,85 @@
+{
+  "method": "retained-task-adapters-v1",
+  "model_summary_enabled": false,
+  "operation_protocol": "four-types-v2",
+  "representations": {
+    "wikitq": "template",
+    "tabfact": "template",
+    "fetaqa": "table",
+    "hitab": "table"
+  },
+  "teacher_model": {
+    "backend": "local",
+    "model": "/memory/tableqa/models/Qwen2.5-32B-Instruct-5ede1c97",
+    "device_map": "balanced",
+    "max_input_tokens": 3584,
+    "max_new_tokens": 512,
+    "seed": 42
+  },
+  "qa_models": {
+    "wikitq": {
+      "backend": "local",
+      "model": "/memory/tableqa/models/Qwen2.5-3B-Instruct-aa8e7253",
+      "device_map": {
+        "": 0
+      },
+      "max_input_tokens": 3584,
+      "max_new_tokens": 512,
+      "seed": 42,
+      "adapter": "/memory/tableqa/runs/accuracy-repair-goal-20261113/official-qa-sft/wikitq/model/checkpoint-32"
+    },
+    "tabfact": {
+      "backend": "local",
+      "model": "/memory/tableqa/models/Qwen2.5-3B-Instruct-aa8e7253",
+      "device_map": {
+        "": 0
+      },
+      "max_input_tokens": 3584,
+      "max_new_tokens": 512,
+      "seed": 42,
+      "adapter": "/memory/tableqa/runs/accuracy-qa-scale-4096-20261115/tabfact/model/checkpoint-256"
+    },
+    "fetaqa": {
+      "backend": "local",
+      "model": "/memory/tableqa/models/Qwen2.5-3B-Instruct-aa8e7253",
+      "device_map": {
+        "": 0
+      },
+      "max_input_tokens": 3584,
+      "max_new_tokens": 512,
+      "seed": 42,
+      "adapter": "/memory/tableqa/runs/accuracy-qa-scale-4096-20261115/fetaqa/model/checkpoint-512"
+    },
+    "hitab": {
+      "backend": "local",
+      "model": "/memory/tableqa/models/Qwen2.5-3B-Instruct-aa8e7253",
+      "adapter": "/memory/tableqa/runs/hitab-official-qa-candidate-20261118/model/checkpoint-64",
+      "device_map": "auto",
+      "seed": 42,
+      "max_input_tokens": 3584,
+      "max_new_tokens": 512
+    }
+  },
+  "qa_adapter_hashes": {
+    "wikitq": "4f0bceb3e010b83e711f58837f99ad4a1cc33d59dc48a4dcfebd8213480786a6",
+    "tabfact": "9b339b494b1da0f4990444b96459bac38d76cee3405a3123236ba3c613a8a5e4",
+    "fetaqa": "ef8d15882d232c4aecf2e0ec6a367df2226db8bb29164b7bf0a74a05b6154f32",
+    "hitab": "0a395262c77c006d041d4b3b426893f838efbc97f0ed71ede7486755fd6168d4"
+  },
+  "selection_basis": "retained3B task adapters after completed independent comparisons; experimental rowIDs/budget rescue/native32B QA are not defaults",
+  "historical_independent_metrics": {
+    "wikitq": {
+      "accuracy": 0.45
+    },
+    "tabfact": {
+      "accuracy": 0.66
+    },
+    "fetaqa": {
+      "corpus_bleu": 26.7498
+    },
+    "hitab": {
+      "accuracy": 0.49
+    }
+  },
+  "metric_scope": "historical frozen evaluation only; current repaired executor is separately versioned and not a promise of byte-identical reproduction"
+}

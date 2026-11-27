@@ -11,6 +11,28 @@ from pathlib import Path
 TASKS = {"wikitq": "short", "tabfact": "verification", "fetaqa": "freeform"}
 
 
+def section_context(sample):
+    """仅透传FeTaQA公开章节标题；不接受任意元数据或监督字段。
+
+    无章节时不增加空键，让没有新增上下文的题面保持原字节结构。
+    章节标题不参与表内容指纹，跨划分隔离仍按原表内容判定。
+    """
+    if sample.get('dataset') != 'fetaqa':
+        return {}
+    title = sample.get('section_title')
+    if title is None or title == '':
+        return {}
+    if not isinstance(title,str):
+        raise ValueError('FeTaQA section title must be a string')
+    return {'section_title':title}
+
+
+def fetaqa_metadata(record):
+    """官方页面与章节标题都是可见输入；答案和标注不在此白名单内。"""
+    return {'title':record.get('table_page_title',''),
+            **section_context({'dataset':'fetaqa','section_title':record.get('table_section_title')})}
+
+
 # 恢复 WTQ TSV 的换行、竖线和反斜杠转义，避免直接替换导致二次解码。
 # 输入：text（待解析文本）。
 def wtq_unescape(text):
@@ -123,7 +145,7 @@ def adapt(dataset, source, split, table_root=None):
             output.append(example(dataset, split, r["feta_id"], digest(cells), cells[0], cells[1:],
                                   r["question"], r["answer"],
                                   highlighted_cells=r.get("highlighted_cell_ids", []),
-                                  title=r.get("table_page_title", "")))
+                                  **fetaqa_metadata(r)))
         return output
     raise ValueError(dataset)
 

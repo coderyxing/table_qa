@@ -1,0 +1,6 @@
+{
+  "version": "header-structure-candidate-v1",
+  "max_label_chars": 64,
+  "lookahead_rows": 3,
+  "minimum_numeric_cells": 2
+}

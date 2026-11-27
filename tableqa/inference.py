@@ -8,6 +8,8 @@ import re
 import time
 import urllib.error
 from .core import ExecutionError, TableState, execute, run_plan, validate_plan
+from .data import section_context
+from .operation_language import ATOMIC, FOUR_TYPES, FOUR_TYPES_V1, FOUR_TYPES_ROW_IDS, FOUR_TYPES_RELATIVE, ROW_PROTOCOLS, FOUR_PROTOCOLS, SYSTEM as FOUR_SYSTEM, ROW_SYSTEM, ROW_ID_SYSTEM, RELATIVE_ROW_SYSTEM, encode_operations, decode_operations, validate_protocol, validate_task_operations
 
 PROMPT_VERSION = "tableqa-v6"
 SYSTEM = '''You answer questions about tables by generating public executable operations.
@@ -50,9 +52,15 @@ Use requires_feedback:true on an operation only when its parameters need executi
 # 按直接回答或操作模式选择系统提示，并按开关附加工具定义。
 # 输入：mode（实验模式）；typed_quantities；semantic_extract；tool_demonstrations。
 # 返回形式含：result。
-def system_prompt(mode, typed_quantities=False, semantic_extract=False, tool_demonstrations=False):
+def system_prompt(mode, typed_quantities=False, semantic_extract=False, tool_demonstrations=False,
+                  operation_protocol=ATOMIC):
+    validate_protocol(operation_protocol)
     if mode not in {'A0','A1','B0','B1'}:
-        result = SYSTEM
+        if operation_protocol in FOUR_PROTOCOLS and (typed_quantities or semantic_extract or tool_demonstrations):
+            raise ValueError('Four-type protocol does not expose standalone derive or legacy tool demonstrations')
+        result = (RELATIVE_ROW_SYSTEM if operation_protocol == FOUR_TYPES_RELATIVE else
+                  ROW_ID_SYSTEM if operation_protocol == FOUR_TYPES_ROW_IDS else
+                  ROW_SYSTEM if operation_protocol == FOUR_TYPES else FOUR_SYSTEM if operation_protocol == FOUR_TYPES_V1 else SYSTEM)
         if typed_quantities:
             from .quantities import QUANTITY_PROMPT
             result += QUANTITY_PROMPT
@@ -84,6 +92,12 @@ def compact_state(mode):
 class Settings:
     # 实验模式同时决定系统提示、完整计划或逐块生成的接口。
     mode: str = "B5"
+    # 底层库默认保留旧回放行为；第三章 CLI 和样例配置显式选择新版四类协议。
+    operation_protocol: str = ATOMIC
+    # 行级摘要按批次返回全部保留字段，调用上限包含摘要修复尝试，不静默截断。
+    summary_batch_size: int = 1
+    max_summary_calls: int = 64
+    max_summary_chars: int = 8192
     # 依赖开关控制计划级读写校验，证据开关控制追踪结果与可见证据。
     dependency: bool = True
     evidence: bool = True
@@ -104,7 +118,8 @@ class Settings:
 # 只把明确允许的题面与原表字段送入模型，隔离参考答案和划分标签。
 # 输入：sample（规范样本记录）。
 def public(sample):
-    return {k: sample[k] for k in ("id", "dataset", "task", "question", "table", "title") if k in sample}
+    return {**{k: sample[k] for k in ("id", "dataset", "task", "question", "table", "title") if k in sample},
+            **section_context(sample)}
 
 
 # 从原表取回最多八个已离开当前视图的证据单元格。
@@ -140,7 +155,8 @@ def readable_evidence_cells(table, state):
 # 用当前状态和已执行历史构造提示，避免初始原表被重复计入。
 # 输入：sample（规范样本记录）；state（当前执行状态）；history；mode（实验模式）；compact；evidence；max_block；readable_evidence。
 def context(sample, state, history, mode="B5", compact=None, evidence=True, max_block=None,
-            *, readable_evidence=False):
+            *, readable_evidence=False, operation_protocol=ATOMIC):
+    validate_protocol(operation_protocol)
     x = public(sample)
     if compact is None: compact = compact_state(mode)
     if mode in {"A0", "B0"}: instruction = 'Return {"answer":...}; no operations.'
@@ -152,9 +168,23 @@ def context(sample, state, history, mode="B5", compact=None, evidence=True, max_
     else:
         n = max_block if max_block is not None else (4 if mode in {"B4", "B5"} else 1)
         instruction = f"Return the next block of at most {n} operations. Stop before a step needing execution feedback."
-    payload = {"prompt_version": PROMPT_VERSION, "task": x["task"], "question": x["question"],
+    if operation_protocol in FOUR_PROTOCOLS and mode not in {"A0", "A1", "B0", "B1"}:
+        if mode == "A2":
+            instruction = ('Fixed-template control only: Delete_unrelated_column; Groupby_or_sortby_column; '
+                           'Select_key_rows; Generate_key_rows_abstract. Return these four operations in order.')
+        elif mode in {"A3", "A4"}:
+            instruction = 'Return a complete plan using only the four operation types, at most 8 operations. End with Generate_key_rows_abstract. Choose the order; types may repeat or be omitted.'
+        if operation_protocol in ROW_PROTOCOLS:
+            instruction += ' Generate_key_rows_abstract requests descriptions of all retained rows; do not write descriptions or an answer in this plan.'
+        # 完整状态历史只替换操作字段，状态值及来源保持原样。
+        history = ([{**step, "operation": encode_operations([step["operation"]], operation_protocol)[0]}
+                    for step in history] if history and "operation" in history[0]
+                   else encode_operations(history, operation_protocol))
+    payload = {"prompt_version": f"tableqa-{operation_protocol}" if operation_protocol in FOUR_PROTOCOLS else PROMPT_VERSION,
+               "task": x["task"], "question": x["question"],
                "title": x.get("title", ""), "state": state.view(x["table"]["headers"]),
                "history": history, "instruction": instruction}
+    payload.update(section_context(x))
     # Initial state already contains the entire table. Retain the original only
     # after execution has changed it; otherwise every baseline pays twice.
     if not compact and history: payload["original_table"] = x["table"]
@@ -187,6 +217,10 @@ def parse(text):
 def predict(sample, model, settings: Settings | None = None, *, checked_block=None):
     from .models import ContextLimitError
     cfg = settings or Settings()
+    validate_protocol(cfg.operation_protocol)
+    if cfg.operation_protocol in ROW_PROTOCOLS and cfg.mode not in {'A0', 'A1', 'B0', 'B1'}:
+        from .row_abstracts import predict_row_qa
+        return predict_row_qa(sample, model, cfg, checked_block)
     x = public(sample)  # Reference and split never cross the model boundary.
     start = time.perf_counter(); state = TableState.from_table(x["table"])
     metrics = {"model_calls": 0, "repairs": 0, "input_tokens": 0, "output_tokens": 0,
@@ -203,9 +237,9 @@ def predict(sample, model, settings: Settings | None = None, *, checked_block=No
             if messages is None:
                 visible_history = history if cfg.compact else trace
                 messages = [{"role": "system", "content": system_prompt(cfg.mode, cfg.typed_quantities,
-                            cfg.semantic_extract, cfg.tool_demonstrations)}, {"role": "user", "content":
+                            cfg.semantic_extract, cfg.tool_demonstrations, cfg.operation_protocol)}, {"role": "user", "content":
                             context(x, state, visible_history, cfg.mode, cfg.compact, cfg.evidence, cfg.max_block,
-                                    readable_evidence=cfg.readable_evidence)}]
+                                    readable_evidence=cfg.readable_evidence, operation_protocol=cfg.operation_protocol)}]
             t = time.perf_counter()
             metrics["model_calls"] += 1
             # 调用尝试在 generate 之前计数，异常耗时也纳入总生成时间。
@@ -229,8 +263,8 @@ def predict(sample, model, settings: Settings | None = None, *, checked_block=No
                     if "answer" not in value: raise ExecutionError("Missing answer")
                     state.answer = value["answer"]; state.answered = True
                     break
-                operations = value.get("operations")
-                if not isinstance(operations, list) or not operations: raise ExecutionError("Missing nonempty operations list")
+                operations = decode_operations(value.get("operations"), cfg.operation_protocol)
+                validate_task_operations(operations, x['task'], cfg.operation_protocol)
                 from .quantities import uses_quantities
                 if uses_quantities(operations) and not cfg.typed_quantities:
                     raise ExecutionError('Quantity operation requires typed_quantities experimental setting')
@@ -286,6 +320,8 @@ def predict(sample, model, settings: Settings | None = None, *, checked_block=No
     metrics["total_seconds"] = time.perf_counter() - start
     metrics["operation_count"] = len(history)
     return {"id": sample["id"], "dataset": sample["dataset"], "task": sample["task"],
+            "operation_protocol": cfg.operation_protocol,
+            "operation_chain": encode_operations(history, cfg.operation_protocol),
             "mode": cfg.mode, "status": "failed" if failure else "ok", "answer": state.answer,
             "evidence": sorted(state.evidence) if cfg.evidence else [], "trace": trace,
             "operations": history, "errors": errors, "failure": failure, "metrics": metrics,

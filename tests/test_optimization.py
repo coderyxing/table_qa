@@ -212,7 +212,7 @@ class OptimizationTests(unittest.TestCase):
             root=Path(directory);write_jsonl(root/'samples.jsonl',[sample]);write_jsonl(root/'predictions.jsonl',[pred])
             out=root/'records.jsonl'
             main(['build-records',str(root/'samples.jsonl'),str(root/'predictions.jsonl'),str(out),
-                  '--mode','B5','--compression-policy','search'])
+                  '--mode','B5','--compression-policy','search','--operation-protocol','atomic-v6'])
             self.assertEqual(len(read_jsonl(out)),1)
             self.assertEqual(json.loads(Path(str(out)+'.filter.json').read_text())['compression_policy'],'search')
             self.assertTrue(read_jsonl(str(out)+'.optimization.jsonl')[0]['compression']['signature_equal'])

@@ -16,6 +16,22 @@ def audit_trajectory(sample,prediction,reference_score=None):
         raise ValueError('Official overrides must be binary WikiTQ scores from a bound report')
     reasons=[]
     if prediction.get('status')!='ok': return {'decision':'rejected','reasons':['prediction_failed']}
+    from .operation_language import ROW_PROTOCOLS, encode_operations
+    if prediction.get('operation_protocol') in ROW_PROTOCOLS:
+        from .row_abstracts import replay_postprocessing
+        try:
+            if encode_operations(prediction['operations'], prediction['operation_protocol']) != prediction['operation_chain']:
+                raise ExecutionError('Public preparation chain differs from executed operations')
+            replay_postprocessing(sample, prediction['operations'], prediction)
+        except (ExecutionError, ValueError, KeyError, TypeError, StopIteration) as exc:
+            return {'decision':'rejected','reasons':['row_abstract_qa_replay_failed',str(exc)]}
+        if sample['task'] != 'freeform' and (reference_score if reference_score is not None else diagnostic_score(prediction,sample)) != 1:
+            return {'decision':'rejected','reasons':['reference_mismatch_official' if reference_score is not None else 'reference_mismatch_weak_metric']}
+        if sample['task'] == 'freeform' and not review_approved(sample,prediction,operations=prediction['operations']):
+            return {'decision':'review_required','reasons':['row_abstracts_and_answer_need_hash_bound_human_review']}
+        return {'decision':'accepted_reviewed' if sample['task']=='freeform' else ('accepted_official' if reference_score is not None else 'accepted_weak'),
+                'reasons':[],'answer_source':'question_and_row_abstracts',
+                'summary_surface_coverage':1.0 if prediction['row_abstracts'] else None,'semantic_correctness_proven':False}
     ops=prediction.get('operations',[])
     if not ops or ops[-1].get('op')!='answer':
         return {'decision':'rejected','reasons':['no_terminal_answer']}

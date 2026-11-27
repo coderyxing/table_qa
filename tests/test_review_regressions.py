@@ -95,7 +95,9 @@ class ReviewRegressions(unittest.TestCase):
         data = [example("wikitq", "validation", str(i), str(i), ["Item"], [["A"]],
                         "Which item?", ["A"]) for i in range(2)]
         candidate = {"operations": [{"op": "answer", "columns": ["c0"]}]}
-        outcomes = [teacher_prediction(s, ReplayModel([candidate]), "row_domains", {}) for s in data]
+        # 此用例复现旧原子协议的缺失审核回归，不能把旧模型输出冒充四类输出。
+        outcomes = [teacher_prediction(s, ReplayModel([candidate]), "row_domains", {},
+                                       operation_protocol="atomic-v6") for s in data]
         reviews = [{"dataset": "wikitq", "id": "0", "candidate_hash": outcomes[0]["attempts"][0]["candidate_hash"],
                     "legal": True, "condition_omitted": False, "row_domain_error": False, "evidence_supported": True}]
         report = teacher_audit(data, outcomes, reviews, split="validation")

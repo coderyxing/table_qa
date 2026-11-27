@@ -40,6 +40,20 @@ class FreeformAlignmentTests(unittest.TestCase):
         rows=predictions();rows[0]['answer']={'text':'the red team won six games'}
         self.assertEqual(freeform_texts(rows,data())['invalid_answer_text'],1)
 
+    def test_nonstring_and_empty_answers_are_not_coerced_into_scored_text(self):
+        for invalid in [['the', 'red', 'team', 'won', 'six', 'games'], [], 0, True,
+                        None, {'text': 'the red team won six games'}, '', ' \n ']:
+            with self.subTest(answer=invalid):
+                rows=predictions();rows[0]['answer']=invalid
+                aligned=freeform_texts(rows,data())
+                self.assertEqual(aligned['hypotheses'][1],'')
+                self.assertEqual(aligned['invalid_answer_text'],1)
+                self.assertEqual(aligned['failures'],0)
+        rows=predictions();rows[0].update(status='failed',answer=['the','red','team'])
+        aligned=freeform_texts(rows,data())
+        self.assertEqual(aligned['failures'],1)
+        self.assertEqual(aligned['invalid_answer_text'],0)
+
     # 回归用例：test_transfer_selection_reads_no_gold_or_highlights_and_rejects_test
     # 应相等：[r['id'] for r in first]，[r['id'] for r in select_samples(changed)]
     # 应抛出预期异常：ValueError

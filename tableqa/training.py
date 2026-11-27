@@ -112,6 +112,37 @@ def attach_loss_weights(encoded,policy='none'):
 # 异常约束：Frozen schedules cannot be cropped by a second token budget
 def prepare_training_data(config,records,tokenizer):
     """Exact pre-GPU sampling audit. Retains the existing sampler/ordering."""
+    # 新无摘要研究记录必须绑定方法，不可与旧摘要记录或不同表示/提示混训。
+    methods={r.get('research_method') for r in records}
+    if 'accuracy-no-summary-v1' in methods:
+        if methods != {'accuracy-no-summary-v1'}:
+            raise ValueError('Accuracy study records cannot mix with legacy records')
+        identities={r.get('training_method_hash') for r in records}
+        if None in identities or len(identities)!=1 or config.get('training_method_hash') not in identities:
+            raise ValueError('Accuracy training method identity differs')
+        if any(r.get('stage') == 'row_abstracts' for r in records):
+            raise ValueError('Model summary records are forbidden in accuracy study')
+    # HiTab官方答案监督单独绑定，不能因方法名是新扩展而绕过混训检查。
+    # 此门槛只约束HiTab新方法，不改原三集或第四章已有训练协议。
+    if 'hitab-official-qa-only-v1' in methods:
+        if methods != {'hitab-official-qa-only-v1'}:
+            raise ValueError('HiTab official QA cannot mix with other research methods')
+        identities={r.get('training_method_hash') for r in records}
+        if None in identities or len(identities)!=1 or config.get('training_method_hash') not in identities:
+            raise ValueError('HiTab training method identity differs')
+        if any(r.get('dataset')!='hitab' or r.get('split')!='train' or
+               r.get('group')!='S0' or r.get('stage')!='qa' or r.get('kind')!='answer' or
+               r.get('supervision_source')!='official_train_answer' or
+               r.get('teacher_chain_supervision') is not False or r.get('model_summaries') is not False
+               for r in records):
+            raise ValueError('HiTab official QA requires isolated train-only S0 answers')
+    # 四类语言与旧原子目标不可混训；第四章无此字段，继续使用独立查询协议。
+    from .operation_language import FOUR_TYPES, FOUR_PROTOCOLS, validate_protocol
+    protocols = {r.get('operation_protocol') for r in records}
+    for protocol in protocols - {None}:
+        validate_protocol(protocol)
+    if protocols.intersection(FOUR_PROTOCOLS) and len(protocols) != 1:
+        raise ValueError('Four-type training records cannot mix with atomic or unspecified protocols')
     encoded=[encode_record(r,tokenizer,config.get('max_seq_length',4096)) for r in records]
     initial_keys={x['source_key'] for x in encoded}
     policy=config.get('sampling_policy','replacement')
@@ -143,6 +174,7 @@ def prepare_training_data(config,records,tokenizer):
         tokens_by_kind[item['kind']]+=tokens
     retained={x['source_key'] for x in encoded}
     stats={'sampling_policy':policy,'records_before_balancing':len(records),'records_after_balancing':balanced_count,
+           'operation_protocol': next(iter(protocols - {None}), None),
            'loss_balance':config.get('loss_balance','none'),'loss_weight_strata':loss_strata,
            'records_after_alignment':len(encoded),**alignment,
            'requested_target_token_budget':config.get('target_token_budget'),
@@ -200,6 +232,12 @@ def make_typed_trainer_class(config,has_both_kinds):
                 raise RuntimeError('Explicit mean trainer supports ordinary single-device Accelerate only')
             model.train()
             if hasattr(self.optimizer,'train') and callable(self.optimizer.train):self.optimizer.train()
+            observations=None
+            if config.get('record_actual_exposure',False):
+                # 辅助身份只供运行计数，不传给模型；反向传播成功后才记一次曝光。
+                keys=inputs.pop('source_keys')
+                observations=[(tuple(key),int(labels.ne(-100).sum().item()))
+                              for key,labels in zip(keys,inputs['labels'])]
             inputs=self._prepare_inputs(inputs)
             with self.compute_loss_context_manager():loss=self.compute_loss(model,inputs)
             accumulation=self.args.gradient_accumulation_steps
@@ -207,6 +245,15 @@ def make_typed_trainer_class(config,has_both_kinds):
             # divisor explicitly, then normalize by our complete microbatch count.
             accelerator_divisor=self.accelerator.gradient_accumulation_steps
             self.accelerator.backward(loss*(accelerator_divisor/accumulation))
+            if observations is not None:
+                if not hasattr(self,'actual_source_exposure'):
+                    self.actual_source_exposure={}
+                    self.actual_microbatches=0
+                for key,tokens in observations:
+                    item=self.actual_source_exposure.setdefault(key,
+                        {'dataset':key[0],'id':key[1],'record_exposures':0,'target_tokens':0})
+                    item['record_exposures']+=1;item['target_tokens']+=tokens
+                self.actual_microbatches+=1
             # Trainer sums these detached values across microbatches for logging.
             return loss.detach()/accumulation
     return TypedTrainer
@@ -256,6 +303,8 @@ def train(config, records, output, validation=None):
             result[key]=torch.tensor([x[key]+[pad]*(length-len(x[key])) for x in batch])
         result["kind_id"]=torch.tensor([x["kind_id"] for x in batch])
         result['sample_weight']=torch.tensor([x.get('sample_weight',1.) for x in batch],dtype=torch.float32)
+        if config.get('record_actual_exposure',False):
+            result['source_keys']=[x['source_key'] for x in batch]
         return result
     TypedTrainer=make_typed_trainer_class(config,has_both_kinds)
     args=TrainingArguments(output_dir=str(output),num_train_epochs=config.get("max_epochs",3),
@@ -265,7 +314,7 @@ def train(config, records, output, validation=None):
         gradient_checkpointing=True,logging_steps=10,save_strategy="epoch",
         eval_strategy="epoch" if val else "no",load_best_model_at_end=bool(val),
         metric_for_best_model="eval_loss",greater_is_better=False,
-        save_total_limit=2,report_to=[],seed=config.get("seed",42),
+        save_total_limit=config.get('save_total_limit',2),report_to=[],seed=config.get("seed",42),
         remove_unused_columns=False)
     trainer=TypedTrainer(model=model,args=args,train_dataset=encoded,eval_dataset=val,data_collator=collate)
     trainer.train(resume_from_checkpoint=config.get("resume_from_checkpoint"))
@@ -277,4 +326,11 @@ def train(config, records, output, validation=None):
     Path(output,"training_history.json").write_text(json.dumps(trainer.state.log_history,indent=2),encoding="utf-8")
     exposure=preparation.pop('source_exposure')
     Path(output,'training_exposure.json').write_text(json.dumps({'summary':preparation,'per_source':exposure},indent=2),encoding='utf-8')
+    if config.get('record_actual_exposure',False):
+        actual=getattr(trainer,'actual_source_exposure',{})
+        observed={'successful_microbatches':getattr(trainer,'actual_microbatches',0),
+                  'optimizer_steps':trainer.state.global_step,'epoch':trainer.state.epoch,
+                  'per_source':[actual[k] for k in sorted(actual)],
+                  'scope':'successful backward calls; excludes failed or unexecuted batches'}
+        Path(output,'training_actual_exposure.json').write_text(json.dumps(observed,indent=2),encoding='utf-8')
     return {**preparation,"peak_allocated_bytes":torch.cuda.max_memory_allocated()}

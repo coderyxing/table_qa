@@ -11,6 +11,9 @@ from .cli import metadata, save
 from .data import digest, read_jsonl, table_fingerprint, write_jsonl
 from .longtable import INPUT_LIMIT, Protocol, complete_input_tokens, predict_longtable
 from .models import make_model
+from .operation_language import (FOUR_TYPES, FOUR_PROTOCOLS, PROTOCOLS, ROW_PROTOCOLS,
+    FOUR_TYPES_ROW_IDS, FOUR_TYPES_RELATIVE, ROW_ID_SCHEMA, RELATIVE_ROW_SCHEMA,
+    OPERATION_SCHEMA as FOUR_SCHEMA, ROW_OPERATION_SCHEMA)
 
 
 # 按 UTF-8 加载配置或冻结协议。
@@ -96,11 +99,17 @@ def predict3(args):
     reviewer = make_model(review_cfg) if review_cfg else None
     # 保存逐条结构化产物到 args.output，供后续重放或审核读取。
     write_jsonl(args.output, (
-        chapter3.teacher_prediction(s, model, args.group, by_id.get((s["dataset"], s["id"]), {}), reviewer)
+        chapter3.teacher_prediction(s, model, args.group, by_id.get((s["dataset"], s["id"]), {}), reviewer,
+                                    operation_protocol=args.operation_protocol,
+                                    summary_batch_size=args.summary_batch_size,
+                                    max_summary_calls=args.max_summary_calls,
+                                    max_summary_chars=args.max_summary_chars)
         for s in data
     ))
     save(f"{args.output}.meta.json", {**metadata(cfg), "group": args.group, "data_hash": digest(data),
-                                     "declaration_hash": digest(declarations), "reviewer": review_cfg,
+                                      "declaration_hash": digest(declarations), "reviewer": review_cfg,
+                                      "operation_protocol": args.operation_protocol,
+                                      "row_qa_settings": {k:getattr(args,k) for k in ('summary_batch_size','max_summary_calls','max_summary_chars')},
                                      "review_gate_hash": digest(gate) if review_cfg else None})
 
 
@@ -128,6 +137,23 @@ def declare3(args):
         'Always include "unresolved": true if a condition cannot be declared, otherwise false.'
     )
 
+    if args.operation_protocol in FOUR_PROTOCOLS:
+        instruction = (
+            'Extract checkable conditions from the question and original table. Return exactly '
+            '{"conditions":[{"id":"stable id","quote":"unique verbatim question substring",'
+            '"operation":{"op":"Select_key_rows","mode":"filter","column":"c0",'
+            '"cmp":"eq","value":"literal"},"after":[]}],"row_domains":{},"unresolved":false}. '
+            'Bind each condition to one of the FOUR operations below. row_domains maps condition IDs '
+            'to original row IDs participating BEFORE that operation, not its output rows. '
+            'Use unresolved:true when any condition cannot be expressed or its input domain is uncertain. '
+            'Do not use reference answers or invent a fifth operation type.\n' +
+            (ROW_OPERATION_SCHEMA if args.operation_protocol in ROW_PROTOCOLS else FOUR_SCHEMA) +
+            (ROW_ID_SCHEMA if args.operation_protocol == FOUR_TYPES_ROW_IDS else
+             RELATIVE_ROW_SCHEMA if args.operation_protocol == FOUR_TYPES_RELATIVE else '') +
+            '\nFor THIS condition-declaration request, return conditions, row_domains and unresolved only; '
+            'do not return a top-level operations plan. Never calculate final answer text in a declaration.'
+        )
+
     # 逐题抽取题面条件，保留无法解析的原始错误及使用量。
     # 相关调用：model.generate。
     # 异常约束：Invalid condition declaration
@@ -143,15 +169,17 @@ def declare3(args):
                 value = parse(response["text"])
                 if not isinstance(value.get("conditions"), list) or not isinstance(value.get("row_domains"), dict):
                     raise ValueError("Invalid condition declaration")
-                conditions = chapter3.bind_condition_quotes(s["question"], value["conditions"])
+                conditions = chapter3.bind_condition_quotes(s["question"], value["conditions"], args.operation_protocol)
                 row.update(conditions=conditions, row_domains=value["row_domains"],
-                           unresolved=not conditions or value.get("unresolved") is not False)
+                           unresolved=not conditions or value.get("unresolved") is not False,
+                           declaration_response=response["text"])
             except (ValueError, RuntimeError, OSError, StopIteration, KeyError) as exc:
                 row.update(conditions=[], row_domains={}, unresolved=True, error=str(exc))
             yield row
 
     write_jsonl(args.output, declarations())
-    save(f"{args.output}.meta.json", {**metadata(cfg), "data_hash": digest(data)})
+    save(f"{args.output}.meta.json", {**metadata(cfg), "data_hash": digest(data),
+                                    "operation_protocol": args.operation_protocol})
 
 
 # 按第四章组别核对底座与适配器，统一上下文和生成预算。
@@ -428,11 +456,16 @@ def main(argv=None):
 
     cmd = command("prepare4", "tables", "output")
     cmd.add_argument("--revision", required=True)
-    command("declare3", "data", "config", "output")
+    cmd = command("declare3", "data", "config", "output")
+    cmd.add_argument("--operation-protocol", choices=PROTOCOLS, default=FOUR_TYPES)
     cmd = command("predict3", "group", "data", "config", "output")
     cmd.add_argument("--declarations")
     cmd.add_argument("--reviewer")
     cmd.add_argument("--gate")
+    cmd.add_argument("--operation-protocol", choices=PROTOCOLS, default=FOUR_TYPES)
+    cmd.add_argument("--summary-batch-size", type=int, default=1)
+    cmd.add_argument("--max-summary-calls", type=int, default=64)
+    cmd.add_argument("--max-summary-chars", type=int, default=8192)
     cmd = command("audit3", "split", "data", "predictions", "reviews", "output")
     cmd = command("student3", "group", "budget", "data", "predictions", "reviews", "output")
     cmd.add_argument("--input-limit", type=int, required=True)

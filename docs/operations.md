@@ -1,6 +1,8 @@
 # 可执行操作接口与语义
 
-当前提示版本为`tableqa-v6`。这是接口定义，不是模型已正确掌握这些操作的声明。所有生成参数都经过白名单执行器处理，不运行任意Python/SQL。
+第三章新实验使用 `four-types-v2`：公开操作限定为 `Delete_unrelated_column`、`Groupby_or_sortby_column`、`Select_key_rows`、`Generate_key_rows_abstract`，由模型按需组合；完整参数与迁移说明见[四类接口](chapter3-four-operation-types.md)。第四类在 v2 中结束表格准备并请求全部关键行描述，随后由独立 QA 回答；不接受计划内 value/assert 答案。详见[行级摘要与 QA](chapter3-row-abstract-qa.md)。第四章保留独立长表查询计划。
+
+以下原子操作是底层执行语义，同时供显式选择 `atomic-v6` 的历史协议回放使用。它们不是新版模型可以直接输出的额外类型。接口定义不代表模型已正确掌握操作；所有参数经过白名单执行器处理，不运行任意 Python/SQL。
 
 ## 状态与引用
 
@@ -16,7 +18,8 @@
 |select|mode、n或column|first/last按当前行序取前/后N行；extreme按数值列取min/max，保留全部并列|
 |group_aggregate|by、aggregations|count统计行数（包含空值行），sum/mean/min/max需严格数值；不是SQL COUNT(col)的非空计数语义|
 |derive|as、expression|创建新列，禁止覆盖已有列|
-|answer|columns、value或assert|终止执行；不得在其后继续操作|
+|abstract|无参数，或与当前列完全一致的 columns|v2 内部摘要请求；标记准备结束而非已回答，来源由当前行列确定；随后独立生成文本和 QA|
+|answer|columns、value或assert|旧 v1／原子协议的终止读出；不得在其后继续操作|
 
 数值允许千位逗号和百分号；百分号转换为比例。NaN、Inf、模糊文本及空值不会悄悄变成0。`is_number`是模型显式选择的筛选操作，不能把它删除的值默认为无关证据。in/not_in要求列表，按指定数值或文本类型匹配。
 
