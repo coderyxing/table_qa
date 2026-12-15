@@ -112,9 +112,22 @@ def main():
     parser.add_argument('--output',required=True,type=Path)
     parser.add_argument('--prepared',type=Path)
     parser.add_argument('--policy',type=Path,default=Path(__file__).resolve().parents[1]/'configs/retained_method_20261123.json')
+    parser.add_argument('--literature-candidate', action='store_true')
+    parser.add_argument('--comparison-scopes', type=Path,
+                        help='JSON object keyed by TabFact sample ID, with row_ids, columns, measure and extreme')
     args=parser.parse_args()
     if args.output.exists():raise ValueError('Preserve previous output; choose a new path')
     policy=json.loads(args.policy.read_text(encoding='utf-8'))
+    declarations = {}
+    if args.literature_candidate:
+        if not retained(policy):
+            raise ValueError('The literature candidate requires the retained pipeline')
+        from tableqa.evidence_scope import ComparisonScope
+        from tableqa.paper_candidates import answer_candidate, plan_wikitq
+        if args.comparison_scopes is not None:
+            declarations = json.loads(args.comparison_scopes.read_text(encoding='utf-8'))
+    elif args.comparison_scopes is not None:
+        raise ValueError('Comparison scopes require --literature-candidate')
     samples=read_jsonl(args.samples)
     if not samples:raise ValueError('Nonempty samples required')
     if len({(s['dataset'],s['id']) for s in samples})!=len(samples):raise ValueError('Duplicate samples')
@@ -137,6 +150,9 @@ def main():
             if (p['sample_hash']!=digest(s) or p['policy_hash']!=digest(policy)
                     or p.get('settings_hash')!=digest(asdict(cfg))):
                 raise ValueError('Source or policy changed')
+            expected = bool(args.literature_candidate and s['dataset'] == 'wikitq')
+            if p.get('literature_plan', False) != expected:
+                raise ValueError('WikiTQ preparation mode does not match the requested candidate')
     model=None;loaded_identity=None;used_models={};outputs=[]
     for sample in samples:
         model_cfg=model_config_for(sample,args.phase,policy)
@@ -150,16 +166,32 @@ def main():
             model=make_model(model_cfg);loaded_identity=identity
         used_models[sample['dataset']]=model_cfg
         if args.phase=='prepare':
-            p=prepare_selected(sample,model,cfg,policy)
+            use_hints = args.literature_candidate and sample['dataset'] == 'wikitq'
+            p = plan_wikitq(sample, model, cfg) if use_hints else prepare_selected(sample,model,cfg,policy)
             row={'dataset':sample['dataset'],'id':sample['id'],'sample_hash':digest(sample),
                  'policy_hash':digest(policy),'settings_hash':digest(asdict(cfg)),'preparation':p}
-        else:row=answer_selected(sample,lookup[(sample['dataset'],sample['id'])]['preparation'],model,cfg,policy)
+            if use_hints:
+                row['literature_plan'] = True
+        else:
+            prep = lookup[(sample['dataset'],sample['id'])]['preparation']
+            if args.literature_candidate:
+                declaration = declarations.get(sample['id']) if sample['dataset'] == 'tabfact' else None
+                if declaration is None:
+                    row = answer_candidate(sample, prep, model, cfg)
+                else:
+                    scope = ComparisonScope(tuple(declaration['row_ids']), tuple(declaration['columns']))
+                    row = answer_candidate(sample, prep, model, cfg, scope=scope,
+                                           measure=declaration['measure'], extreme=declaration['extreme'])
+            else:
+                row=answer_selected(sample,prep,model,cfg,policy)
         outputs.append(row);write_jsonl(args.output,outputs)
         print(json.dumps({'completed':len(outputs),'planned':len(samples),'dataset':sample['dataset'],'id':sample['id']}),flush=True)
     meta={'policy':policy,'phase':args.phase,'settings':asdict(cfg),'samples_hash':digest(samples),
           'model_config':model_cfg if len({digest(v) for v in used_models.values()})==1 else None,
           'model_configs_by_dataset':used_models,'qa_adapter_checks':adapter_checks,
           'training_approved':False,'n':len(outputs)}
+    if args.literature_candidate:
+        meta.update(candidate='literature-evidence-v1', comparison_scopes_hash=digest(declarations))
     args.output.with_suffix(args.output.suffix+'.meta.json').write_text(json.dumps(meta,ensure_ascii=False,indent=2),encoding='utf-8')
 
 

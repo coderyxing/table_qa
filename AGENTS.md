@@ -1,4 +1,635 @@
+## TabFact 范围检查、析因和新样本验证收口（2026-12-10）
+
+`tableqa/evidence_scope.py` 在独立证据交付入口按显式声明的原表行列逐单元格校验，缺失标记 insufficient_scope 并回退，支持可选范围元数据。六组范围敏感合成对、并列、子域和错误值等 5 项测试通过。八道既有开发题全部正确识别范围不足，补全后均覆盖声明范围。五组真实析因为原证据 5/8、只补行 3/8、只补列 5/8、行列都补 3/8、全表 3/8，共九次新增模型调用。只有列的提示与原证据在这八题逐字相同，列效应无可辨识对照。报告 `runs/clause-collection-server-ready-20261203/prefix100-training-handoff-20261208/seed42-scope-factorial-report.json`。
+
+对官方验证集按不使用标签的预设规则选出 7 份新表题，审阅题面和表头后冻结 6 份适用范围及 1 份不触发对照，再运行相同 B0 检查点。触发 5/7，原方案和回退均为 3/7，1 道转对、1 道转错，配对 95% CI [−42.9, +42.9] 个百分点。未达到析因正信号及新样本净增门槛，按计划收口。保留独立入口的回退安全网、合成数据和失败档案（23 个真实案例、27 条观察）。归档 `runs/clause-collection-server-ready-20261203/prefix100-training-handoff-20261208/seed42-scope-holdout/verified.json` 和 `runs/clause-collection-server-ready-20261203/prefix100-training-handoff-20261208/tabfact-failure-library.json`。原两条管线保持冻结。
+
+## TabFact 全表比较证据对照完成（2026-12-10）
+
+先按原开发题面和表头人工锁定 10 道全表比较题。其中 8 道准备失败或交付时缺少原始比较行，2 道已覆盖全体原行。其余 92 题沿用原结果。使用已归档的同一 B0 第 15 步全表回答，对 8 道逐条核对 QA 提示与 token、重放评分，无新增模型调用。合成反例中，仅改变对手速度即可翻转命题真假；只保留目标行会得到相同证据，恢复比较行可保留区别。开发对照中 8 道由 5/8 变为 3/8，1 道转对、3 道转错；100 道由 69/100 变为 67/100，配对区间为 −6 至 +2 个百分点。全表输入恢复了比较范围，也增加了其他列和单元格，无法独立估计补行的影响。本轮未达到净收益，保留诊断结论。入口 `scripts/audit_tabfact_comparison_evidence.py`，归档 `runs/clause-collection-server-ready-20261203/prefix100-training-handoff-20261208/seed42-comparison-evidence-audit.json`。
+
+## TabFact 数值规划定向重试完成（2026-12-10）
+
+独立试验入口 `scripts/run_tabfact_numeric_retry.py` 复用冻结 B0 第 15 步，对原开发准备失败且首轮数值歧义的 3 题重放原首轮，新增 3 次规划重试与 1 次问答。准备成功由 0/3 变为 1/3，答案答对仍 0/3，原开发合成分仍 69/100。成功执行的一题只筛显示值 92.209 mph，所得证据缺少判断全表最低速的比较范围；其余两题仍遇到比赛记号和 par 数值歧义。逐题轨迹重放通过，数值相关现有测试 17/17 通过。归档 `runs/clause-collection-server-ready-20261203/prefix100-training-handoff-20261208/seed42-numeric-retry-pilot-report.json`。该试验以失败题为诊断样本，未采用定向提示作为新默认。
+
+## TabFact 规划失败和回退复盘（2026-12-10）
+
+以原预测复算，只在操作链准备失败时采用冻结的纯答案预测，原开发由 69/100 升至 71/100，独立确认样本上的事后回放由 53/100 升至 56/100，同批纯答案为 59/100。确认集 7 次准备失败中，5 次为数值歧义、1 次上下文超限、1 次操作预算超限，纯答案在其中答对 3 题。其余 93 题上，操作链和纯答案分别答对 53 和 56 题。开发 4 次失败中 3 次为数值歧义、1 次为比较符错误。回退为完成正式确认之后的离线分析。逐题报告 `runs/clause-collection-server-ready-20261203/prefix100-training-handoff-20261208/seed42-tabfact-failure-fallback-audit.json`。
+
+## TabFact 独立确认完成并归档（2026-12-10）
+
+原单卡队列 3708852 exit0，chain、answer_only、verify 三阶段齐全。100 张新验证表各一题，纯答案 59/100，操作链＋答案 53/100，差 −6 个百分点（操作链减纯答案），按表配对 bootstrap 95% CI [−18, +6] 个百分点；操作链独有答对 17 题，纯答案独有答对 23 题。操作链准备失败 7/100，全部留在 100 题主分母；纯答案端到端输出失败 0/100。本地复算表级配对区间、样本／协议摘要和逐题配对通过。预设继续门槛为区间下界大于零，本轮停止扩采，保留两条管线及交叉对照。归档 `runs/clause-collection-server-ready-20261203/prefix100-training-handoff-20261208/seed42-independent-confirmation/verified.json`，SHA256 C1C28F51A544AB2D7E8A2E1C1E4E5CDABCFF3E95C30BF80631F7B4422A35A0DF。
+
+## TabFact 独立确认队列已启动（2026-12-10）
+
+用户要求执行独立确认。按固定哈希顺序，从官方验证集抽取 100 张表各一题，筛除本地 142 份历史样本文件中已出现的表 ID、结构及单元格集合指纹。远端启动前复核与共同训练 71 题及原开发 100 题的隔离。样本摘要 f1d424dfbd6ea4d069236c7f24a85e4101c6030534f7e6b72221190aa1a974b8。两个冻结 seed42 第 15 步权重，使用原管线。GPU0 队列 PID 3708852 / start_ticks 1261862632，协议 SHA256 b48b1d2b752621fb36dfa5a26eeb9c71c1a9e74d0ac4a1766d68d2d5d683d2ab。目录 `/memory/tableqa/runs/prefix100-training-handoff-20261208/seed42-independent-confirmation/`。以 100 题作分母，报告配对准确率差和按表 bootstrap 95% 区间，操作链增益区间下界大于零才继续训练监督消融。等待终态及归档。
+
+## TabFact 相同证据交叉对照完成（2026-12-10）
+
+复用 seed42 第 15 步的两个冻结适配器，GPU0 单卡新跑两格交叉预测，复用原有两格。每一格的配对提示逐字核对，196 条新逐题预测全部通过记录重放。全表 100 题，操作链＋答案模型 58/100、纯答案模型 67/100，配对差（纯答案减操作链）+9 个百分点，描述性区间 −3 至 +21。B0 成功生成证据的 96 题，固定 B0 证据下为 69/96 对 65/96，配对差 −4.17 个百分点，区间 −14.58 至 +5.21。该共同 96 题上改用 B0 执行证据，操作链模型从 57/96 到 69/96，纯答案模型两种输入均为 65/96。另 4 题缺原执行证据，全表对照仍保留。结果为单种子、原开发诊断；B0证据由B0生成，不能把差异单独归因于训练。远端 `/memory/tableqa/runs/prefix100-training-handoff-20261208/seed42-evidence-crossover/`，worker PID 3699708 / start_ticks 1261692939，终态 exit0。逐题归档 `runs/clause-collection-server-ready-20261203/prefix100-training-handoff-20261208/seed42-evidence-crossover-verified.json`，SHA256 2B4D09B314F4EF287F79DAC82211C236BC7659A85AD713F481740880F70CD959。
+
+## TabFact 纯答案对照完成并验收（2026-12-10）
+
+GPU0 单卡纯答案监督队列 PID 3503098 / start_ticks 1257771275 已成功退出。使用同一 3B 基座、seed42、71 条共同训练来源，完成 3 轮、15 优化步、240 次微批曝光。原开发 100 题的第 5、10、15 步分别为 49%、64%、67%，三点 300 条结果、权重身份和分数均通过复算。按同一开发选点规则，纯答案选第 15 步 67%，B0 操作链＋答案为 69%。与 B0 配对，纯答案救回 13 题、丢失 15 题、净差 −2 个百分点，开发集描述性配对区间为 −12 至 +8 个百分点。纯答案推理直接读取全表，B0 则用生成的操作链构建证据，比较反映两条端到端管线的差异，不能单独归因于训练监督。归档 `runs/clause-collection-server-ready-20261203/prefix100-training-handoff-20261208/seed42-answer-only-71-verified.json`，SHA256 F3FA7FE09C3DA37CDE1428635BDDAE67A07F578B42ADB8612C18977E3036DE0D。未使用确认集或正式 test。
+
+## TabFact 固定证据诊断完成，纯答案对照已启动（2026-12-09）
+
+同一 B2 第 10 步检查点的 8 个假命题中，原证据答对 2/8，换核验过的原表证据答对 3/8，2 题转对、1 题转错、5 题不变。16 个 QA 逐题及输入 token 全量复算通过。结果仅用于诊断，不推断全体 TabFact。归档 `runs/clause-collection-server-ready-20261203/prefix100-training-handoff-20261208/seed42-fixed-evidence-verified.json`。下一阶段入口 `scripts/run_matched_tabfact_answer_control.py` 与冻结日程均通过 CPU 复核并登记 SHA。纯答案队列 GPU0 单卡 PID 3503098 / start_ticks 1257771275，远端 `/memory/tableqa/runs/prefix100-training-handoff-20261208/seed42-answer-only-71/`。后续通过该目录 launch、worker.log、terminal、三个 evaluation 子目录核对同一进程；不得重复开训或使用第二张卡。
+
+## TabFact 8 题固定证据对照已启动（2026-12-09）
+
+23:41 自动检查发现 GPU14 的 GPU0 空闲，从冻结包启动 8 题、16 次 QA。GPU0 单卡 worker PID 3501313 / start_ticks 1257748509，启动记录在 `/memory/tableqa/runs/prefix100-training-handoff-20261208/seed42-fixed-evidence-diagnostic/launch.json`。检查同目录下 `results/report.json`、逐题结果和 worker 日志，避免重复启动。纯答案对照等待验收。
+
+## TabFact 固定证据对照已冻结，等待单卡空闲（2026-12-09）
+
+按用户批准的新计划，已对原开发集 100 题和 B0–B4 各组所选检查点做 500 条 CPU 轨迹复核。确认原验证凭证、实际操作重放、QA 提示逐字重建和 500 个逐题分数。B0/B2 有 69 题的 QA 提示逐字相同，其中 10 题得分不同；另有 11 题在提示不同的情况下得分不同，3 题在至少一组未生成 QA 提示时得分不同。B2 95 条告警中，73 条在类型引用、取值池、步数或列列表结构检查处失败，22 条走到了与实际执行见证比对后才失配。CPU 重放仅验证机械一致性，证据是否覆盖题意另从原表核验。逐题归档位于 `runs/clause-collection-server-ready-20261203/prefix100-training-handoff-20261208/seed42-trajectory-audit.json`。
+
+固定证据对照使用同一个 B2 seed42 checkpoint-10，冻结原开发零基序号 8、14、15、21、25、26、50、95，逐题只替换证据和空结果标志，单卡最多 16 次首轮 QA，参考仅用于评分。候选为从原表人工核对的行列下标，沿用原始证据序列化，不把人工推理或答案写进提示。16 个提示均通过实际 tokenizer 检查，最长 1065 token。冻结后核对发现这 8 题官方标签均为假，因此该对照仅用于诊断假命题的证据变化，不能代表 TabFact 整体准确率或标签偏置。入口 `scripts/diagnose_tabfact_fixed_evidence.py`，本地 manifest 为同目录手册下的 `seed42-fixed-evidence-manifest.json`，远端为 `/memory/tableqa/runs/prefix100-training-handoff-20261208/seed42-fixed-evidence-diagnostic/`。已检查两卡均有其他计算进程，进程和模型均未启动。自动续查 9a257267-bba3-4885-bd37-5dba97e27ee0 已启用，先等待原 GPU0 可独占单卡。
+
+纯答案对照 CPU 封存已通过，远端 `/memory/tableqa/runs/prefix100-training-handoff-20261208/seed42-answer-only-71/`。71 个相同且已批准的来源保持不变，seed42 固定日程每轮对齐成 80 次曝光、5 个优化步（3 轮共 15 步），每轮 560 个答案目标 token；开发 100 题全表提示全过，最长 2742 token。训练数据摘要 2c258a87ec73852f5f92283dad8678163f87e59d6631d494e7a1b25a8b5f942e。待固定证据对照验收后，再启动此单卡训练并用原开发集选点。此次没有启动新 GPU 任务、确认集或正式 test。
+
+## Seed42 TabFact 开发集单卡评估完成（2026-12-09）
+
+GPU14 接续进程已退出，远端终态 complete；15/15 个检查点均有 100 题独立重放凭证和五组选择文件。按第 5／10／15 步，B0 为 67／60／69%，B1 为 57／58／63%，B2 为 23／61／52%，B3 为 22／53／56%，B4 为 36／57／50%。各组最佳为 69／63／61／56／57%，B1–B4 均低于 B0 6–13 个百分点。对同 100 题重新核验摘要、预测、样本和权重 SHA，归档到 `runs/clause-collection-server-ready-20261203/prefix100-training-handoff-20261208/seed42-development-verified.json`（SHA256 8aacF6dabe05197b8ac472e02ea60d3c03bd8e8ac7d6553a26b74c1a0ee7074f），包含15点分数、五组所选点逐题成败及配对差。配对区间用于开发诊断，因在同批题选点，不作为独立确认。保留本轮原件；无开发收益的候选不扩采，未启动新种子、确认集或正式 test。
+
+## Seed42 已重放验收 14 个开发检查点（2026-12-09）
+
+20:58 自动复查，GPU14 接续 PID 3220167 / start_ticks 1252631982 存活，尚无终态。B4 第 10 步为 57/100，已通过独立重放；最后一个检查点 B4 第 15 步已评 29/100，TabFact 仍仅使用 GPU0。21:28 同一队列仍运行，最后一项推进至 78/100。全队列已验收 14/15，待最后一个检查点和 B4 组内选择。
+
+## Seed42 已重放验收 13 个开发检查点（2026-12-09）
+
+19:58 自动复查，GPU14 原接续进程 PID 3220167 / start_ticks 1252631982 存活，无终态，TabFact 仍只用 GPU0。B4 第 5 步为 36/100，已通过独立重放；第 10 步推进到 37/100。20:28 原队列依旧单卡运行，B4 第 10 步增至 86/100。全队列验收 13/15，B4 尚未完成组内选择。
+
+## Seed42 B3 三个开发检查点已验收（2026-12-09）
+
+17:58 自动复查，GPU14 原接续 worker PID 3220167 / start_ticks 1252631982 存活，无终态。B3 三点为 22%、53%、56%，均已通过独立重放，组内选第 15 步。全队列已验收 12/15；B4 第 5 步已评 8/100，在 GPU0 上运行。GPU0 同时可见另一进程，父进程不同；下一个检查点前仍由原脚本检查 GPU0 占用。18:28 复查，原进程仍运行，B4 第 5 步推进到 35/100。18:58 原进程仍存活，进度为 67/100。19:28 仍在同一 GPU0 单卡队列，B4 第 5 步为 95/100，无报告或终态。
+
+## Seed42 已重放验收 11 个开发检查点（2026-12-09）
+
+16:58 自动复查，GPU14 原接续 worker PID 3220167 / start_ticks 1252631982 存活、无终态，TabFact 仅用 GPU0。B3 第 10 步为 53/100，已通过独立重放；第 15 步已评 5/100。17:28 查询，同一接续进程仍运行，B3 第 15 步推进到 62/100。全队列已验收 11/15，B3 尚未完成组内选择。
+
+## Seed42 已重放验收 10 个开发检查点（2026-12-09）
+
+16:28 自动复查，GPU14 原接续 worker PID 3220167 / start_ticks 1252631982 仍运行、无终态，TabFact 仅用 GPU0。B3 第 5 步为 22/100，已通过独立重放；第 10 步已评 44/100。全队列已验收 10/15，B3 尚未完成组内选择。
+
+## Seed42 B2 三个开发检查点已验收（2026-12-09）
+
+14:28 自动复查，GPU14 接续 worker PID 3220167 / start_ticks 1252631982 仍运行、无终态，TabFact 仅用 GPU0。B2 三点为 23%、61%、52%，均已通过独立重放，组内选第 10 步。B3 第 5 步已评 20/100。14:58 再查，原进程仍存活，该检查点已评 43/100。15:28 单卡队列仍运行，B3 第 5 步已评 73/100。15:58 原进程继续运行，该检查点已评 93/100，尚无分数。全队列已验收 9/15。
+
+## Seed42 已重放验收 8 个开发检查点（2026-12-09）
+
+13:28 自动复查，GPU14 接续 worker PID 3220167 / start_ticks 1252631982 正常运行，无终态，TabFact 仅用 GPU0。B2 checkpoint-5 和 checkpoint-10 分别为 23/100、61/100，均已通过独立重放。B2 checkpoint-15 已评 26/100。13:58 复查原进程继续单卡运行，该检查点已至 86/100，尚无分数，B2 还未做组内选择。全队列已验收 8/15。
+
+## Seed42 B2 首个开发检查点继续运行（2026-12-09）
+
+11:22 自动复查，接续队列 PID 3220167 / start_ticks 1252631982 存活且无终态，只有 GPU0 有计算进程。B2 checkpoint-5 从 20/100 增至 46/100。11:52 同一进程仍运行，B2 checkpoint-5 已至 72/100。12:22 原接续队列仍存活，无终态，B2 checkpoint-5 为 95/100，尚无分数；该评估仍在 GPU0，GPU1 另有计算进程。全队列仍有 6/15 个检查点通过独立重放。
+
+## Seed42 B1 三个开发检查点已验收（2026-12-09）
+
+GPU14 接续队列仍运行，PID 3220167 / start_ticks 1252631982 一致，无终态，只有 GPU0 有计算进程。B1 三点为 57%、58%、63%，均已通过独立重放，组内选 checkpoint-15。B2 checkpoint-5 已评 20/100，尚无分数。全队列已验收 6/15，继续核对该进程。
+
+## Seed42 已重放验收 5 个开发检查点（2026-12-09）
+
+自动复查队列仍存活（PID 3220167 / start_ticks 1252631982），无终态，仅 GPU0 有计算进程。B0 三个检查点及第 15 步组内选择已验收。B1 checkpoint-5、checkpoint-10 评估为 57%、58%，均通过独立重放；checkpoint-15 为 54/100，尚无分数，未选定 B1。全队列已验收 5/15，继续核对原接续进程。
+
+## Seed42 B0 三个开发检查点已验收（2026-12-09）
+
+09:52 本地自动复查，GPU14 接续 worker PID 3220167 / start_ticks 1252631982 存活，未生成队列终态，只有 GPU0 有计算进程。B0 的 checkpoint-5、checkpoint-10、checkpoint-15 原开发 100 题准确率分别为 67%、60%、69%，均通过独立重放，组内选择 checkpoint-15。B1 checkpoint-5 为 56/100，尚无分数。继续检查接续 worker，整个五组队列尚未完成。
+
+## Seed42 原开发评估已接续（2026-12-09）
+
+用户确认接续。GPU14 原 GPU0 单卡新 worker PID 3220167、start_ticks 1252631982。启动前核验原退出进程及失败终态，复算 B0 checkpoint-5、checkpoint-10 的报告、评估协议、预测与权重身份；复用这两项，无重复生成。新启动及终态文件位于 `/memory/tableqa/runs/prefix100-training-handoff-20261208/seed42-original-development/resume-after-b0-checkpoint-10/`。新结果沿用原批次评估目录，仅创建未运行检查点和组选择文件。首次复查进程仍运行、无终态，B0 checkpoint-15 为 2/100，仅 GPU0 有计算进程。还需接续 13 个检查点、逐个 CPU 独立重放，并完成 B0–B4 组内选择。下次先查新 worker 和该子目录的终态，原失败终态留存。
+
+## Seed42 原开发评估在第三个检查点前中止（2026-12-09）
+
+已重新连通 GPU14，并按原 PID 与启动时间核验远端终态。原队列 `terminal.json` 为 failed，已完成并通过独立重放的两个检查点为 B0 checkpoint-5 67/100 和 checkpoint-10 60/100。启动 checkpoint-15 前，原 worker 检测到分配的 GPU0 有计算进程，抛出 Assigned card is occupied，第三个检查点未开始；未选定最佳点。复查时 GPU0 与 GPU1 均无计算进程。此次状态复查没有重启队列。后续仅需接续未完成的 13 个检查点，保留原队列和两份已重放结果，继续单卡串行。
+
+## GPU14 开发评估待恢复 VPN 后复核终态（2026-12-09）
+
+自动检查 `2026-12-09 09:21`（本地）访问 GPU14 SSH 超时，Windows `route print 10.*` 无活动路由。远端原评估 PID `3056808`、start_ticks `1249506490` 当前状态未知；未启动重复队列，不以连接超时推断停止。VPN 恢复后先核 `seed42-original-development/terminal.json`、已存进度与独立重放，再继续后处理。
+
+## Seed42 原开发集评估首个检查点完成（2026-12-09）
+
+远端 unix `1796750198.674391` 原评估 worker `3056808`、start_ticks `1249506490` 仍存活，无全队列终态。B0 checkpoint-5 已落盘 100/100、报告和独立重放凭证；checkpoint-10 为 69/100，无报告或重放。未重复启动或提前选检查点。
+
+## Seed42 五组训练均已验收，原开发集评估已启动（2026-12-09）
+
+原 B1–B4 worker `3038279` 已退出，终态 complete（unix `1796747317.6691775`）。B0–B4 各 exit0、15 步，五组 `checkpoint-5/10/15` 和 `final` 的配置与权重均逐个复算 SHA，损失和梯度范数有限。训练损失分别 0.259434、0.340974、0.922101、1.005153、1.067499，目标不同，不用这些损失作准确率比较。已获审批用 GPU0 启动原 TabFact 开发100题的15检查点串行评估队列，worker `3056808`、start_ticks `1249506490`、启动 unix `1796748499.6600916`。远端 `/memory/tableqa/runs/prefix100-training-handoff-20261208/seed42-original-development/launch.json`；逐检查点评估后 CPU 独立重放，同组全部完成后按开发准确率选点。后续核原 PID/start 与 `terminal.json`、各 `B?-checkpoint-?.log` 及 `evaluations/B*/checkpoint-*/progress.json`，勿重复启动。样本规范摘要 `f0e5660593bfcd3c33d3db6147ca1e8668337121b6d0e56f17ee7dc3fdb557a6`，没有正式确认/test。评估尚未有分数，seed43/44 未启动。
+
+## B0–B2 已完成，B3 正在运行（2026-12-09）
+
+远端只读复核 unix `1796746605.329199`，B1 和 B2 都已 exit0、通过 `verification.json`，各 15 步，`checkpoint-5/10/15` 和 `final` 均已登记。原串行 worker PID `3038279`、start_ticks `1249143184` 一致存活，无全队列终态；B3 无终态，GPU0 上训练进程 PID `3043622`，GPU1 无计算进程。B4 待串行接续。继续核原 worker，不重启或再开设备。开发集评估尚未启动。
+
+## B0 seed42 已正常结束，B1–B4 已接续串行训练（2026-12-08）
+
+B0 原 PID `3026597` 已退出，`seed42-B0-terminal.json` 为 exit0（unix `1796743613.2032223`）；完成 3 epoch、15 步，训练损失 0.259434，所有 loss 和梯度范数有限。`checkpoint-5/10/15` 与 `final` 的权重和配置逐文件 SHA 复核通过，未评估开发集。获得审批后用空闲 GPU0 启动 B1→B2→B3→B4 的单卡 seed42 串行 worker，PID `3038279`、start_ticks `1249143184`、启动 unix `1796744866.599348`。`/memory/tableqa/runs/prefix100-training-handoff-20261208/seed42-B1-B4-launch.json` 已在远端落盘，后续先核原 PID/start、`seed42-B1-B4-terminal.json`、各组 `seed42-B?-terminal.json` 和同名训练日志。只有上一组 exit0 且 verification.passed 才运行下一组；失败或卡被占用时保留记录并停队列，不重跑。B1–B4 未宣称完成；seed43/44、开发评估尚未启动。
+
+## GPU14 单卡 seed42 的 B0 已启动（2026-12-08）
+
+用户确认 A、B 独立审核后，携 71/100 最新训练端通过证据重新提交审批并获准。GPU14 `/memory/tableqa/runs/prefix100-training-handoff-20261208/` 唯一 B0 seed42 worker PID `3026597`、start_ticks `1248978173`，启动 unix `1796743216.4940732`。仅 GPU0，CUDA_VISIBLE_DEVICES 绑定 UUID，B0 预计 3 epoch／15 个优化步骤。`seed42-B0-launch.json` 及 `seed42-B0-train.log` 在远端根目录，监控实际 `seed42-B0-terminal.json` 和 `payload/training-data/models/B0/seed-42/`。启动后 22 秒复查 worker 存活、无终态，尚无训练日志或可确认的显存占用；不可称已完成优化步骤。后续按 PID/start 跟原队列，成功后核对损失与检查点，再串行其余组，不重复启动 B0。
+
+## 用户确认合并批次由两名真人独立审核（2026-12-08）
+
+用户回复「确认」，明确确认后来合并的修复题和补充对照也由两名真人分别独立判断。当前训练程序逐条核验后共同合格 71/100，超过 70 门槛，官方开发／测试隔离及真实 tokenizer 预算均已核验。上一轮自动审批引用的 33/100 是合并前历史快照。按用户已授权的单卡 B0 seed42 计划，携最新证据重新申请启动；启动前重新核对任务和卡状态。
+
+## GPU14 已有空闲卡，B0 启动被自动审批拦截（2026-12-08）
+
+本轮只读查卡时两张 A40 均为 14 MiB、0% 且无计算进程，原 B0 启动、日志、模型目录均不存在。尝试在其中单卡启动 B0 seed42 时，自动审批以历史 33/100 尚未达到 70 为由拒绝；命令未执行。重新核对当前磁盘正式训练协议与本地训练端预检：原分母 100、通过双审记录及真实共同预算 71、`common_source_gate_passed=true`、`training_ready=true`。33/100 是原链在修复批次合并前的历史审核数。正式协议 SHA256 `4ebd2f29eaefde59f59c6cdae6d72b25ce742258561543d6f6441b6b38f5662a`，训练端预检 SHA256 `aef0d1649a5eb9025120035e47b7b262ad71a02e5dc0f808d2e83ab5b13daf0c`。新增审核身份按用户提交标签入档，独立性以用户声明为准，等待当前合并批次的独立审核确认及审批允许后再启动。训练未启动。
+
+## GPU14 远端 CPU 预检已过，等待空闲单卡（2026-12-08）
+
+已在 `/memory/tableqa/runs/prefix100-training-handoff-20261208/payload/` 解包并实核 400 文件。使用原服务器 Python 环境屏蔽 GPU 跑正式 B0 seed42 预检，共同来源 71、每轮 5 次优化；`server-cpu-preflight.json` 已写。原 3B 的 tokenizer、配置、权重索引及两片权重 SHA 核对通过。第二次查卡仍分别被 PID 3016186、3016187 占用，未创建训练租约或训练输出。接下来先查新卡状态及 `seed42-B0-launch.json`、`seed42-B0-train.log`、`payload/training-data/models/B0/seed-42` 等启动证据，空闲时只暴露一张卡启动 B0 seed42，已有则先核原 PID/start。远端预检已完成，无需重复解包或预检。此轮本地记录 `prefix100-training-handoff-20261208/server-readiness.json`。
+
+## 五组训练包已上传并在 GPU14 核验（2026-12-08）
+
+压缩包已上传至 `/memory/tableqa/runs/prefix100-training-handoff-20261208/training-handoff.zip`。远端复算 ZIP SHA256 `56e64d5cb32b397d2664db871a32a91697c2949df311c46df104290df592f4b7`，与本地一致，内部 400 文件逐项核对。凭证为 `prefix100-training-handoff-20261208/server-upload.json`。本次任务仅上传与核验，未解包或启动训练。
+
+## 五组训练数据与程序的服务器接续包已冻结（2026-12-08）
+
+已用训练入口 `checked()` 重读五组各 71 条、完整隔离注册 25571 题。`prefix100-training-handoff-20261208/training-handoff.zip` 含 390 个冻结源码文件与 10 个配置、数据及预检文件，另附逐文件哈希。读取 ZIP 核验所有 400 文件，归档 SHA256 `56e64d5cb32b397d2664db871a32a91697c2949df311c46df104290df592f4b7`。首轮 seed42。尚未上传、核验服务器或启动训练。
+
+## 五组训练数据已生成并通过训练入口校验（2026-12-08）
+
+`scripts/build_checked_tabfact_training.py` 已在 `prefix100-training-data-71-20261208/` 冻结 B0–B4，每组同一批 71 条，共 355 条。老题沿用 `approve()`，补充审核由 `tableqa/domain_supplemental.py` 核对原题、正负链、双方审核身份与指纹、完整官方隔离，并真实重放交付证据；训练端 `validate_record()` 逐条重建。重建完整开发和测试注册表 25571 题，原 3B tokenizer 核验后五组共同合格 71，`prepare_data` 五组均通过。另用正式 CLI 从已保存文件重跑 B4 seed42 的 CPU 预检，确认 71 来源、每轮 5 个优化步骤，正目标 18512／负目标 4423 token。依据在 `training-data-preflight.json` 与 `preflight-B4-42.json`。五组数据完成里程碑已达成，未加载模型权重或启动 GPU 训练；两个审核身份按用户声明归档，不表述为盲审。
+
+## 71 条通过共同预检的来源已合并核对（2026-12-08）
+
+`scripts/index_checked_tabfact_sources.py` 已合并五批预检输入，核对冻结 100 题、官方隔离、原题包指纹、批次累计数以及可用的正负链绑定文件。`prefix100-combined-source-index-20261208/sources.jsonl` 收录 71 个不同训练来源并保留各批次定位，`summary.json` 锁定输入 SHA256。下一步接入五组真实训练记录的生成和训练端重验；索引不等同正式训练记录或训练启动。
+
+## R5 六条负例共同判错，共同预检达 71/100（2026-12-08）
+
+A、B 各完成 6/6，Q36、Q37、Q39、Q46、Q49、Q64 的 R5/N1 均共同判错。`prefix100-r5-tabfact-negatives-20261208/reviewer-AB-batch-20261208.json` 留存依据，`pairs.jsonl` 绑定原题及正负链与双审。`joint-preflight.json` 核对已通过的真实 tokenizer 预算指纹、官方数据隔离与前 65 条去重，新增 6 条，达到 71/100，高于 70 门槛。审核者身份按用户声明记录，未独立验证盲审。下一步需将跨批次的原链与修复链统一构建为可重放的五组正式训练记录，旧 `approve()` 路径绑定原题包生出的负例，不能直接用当前汇总替代正式训练验收。尚未启动训练。
+
+## R5 预先完成真实 token 检查，6/6 合格（2026-12-08）
+
+`prefix100-r5-tabfact-negatives-20261208/budget-preflight-pending-reviews.json` 用原 3B tokenizer 对 R5 六条正负候选真实计算五组和 QA 长度，6/6 均合格，已绑定正负候选指纹。A、B 的负例审核仍为 0/6，各自判断提交后才能核验正式计数。目前 65/100；至少 5 道双审同判错误即可使共同预检达到 70。未启动 GPU 或训练。
+
+## R5 正链双审已入档，6 条错误对照待审（2026-12-08）
+
+A、B 各提交 7/7。Q23-R5 的证据充分性和参考支持均为不确定，因 r8 的观众数为 N/A。其余 6 题（Q36、Q37、Q39、Q46、Q49、Q64）两方五项均过，依据存 `prefix100-r5-tabfact-repairs-20261208/reviewer-AB-batch-20261208.json`。`scripts/export_next_tabfact_negatives.py --followup` 已实际 CPU 重放六条 N1，对照均有不同且非空的交付证据。`prefix100-r5-tabfact-negatives-20261208/` 提供复审材料与空表。当前 65/100，仍需负例双审及共同预算。
+
+## R5 批次 7 道新修复题已完成 CPU 重放（2026-12-08）
+
+`scripts/export_next_tabfact_repairs.py --followup` 从预检 65 条之外选择 Q23、Q36、Q37、Q39、Q46、Q49、Q64，各自官方隔离通过。实际重放 7/7 产生不同的非空证据，覆盖全局比较范围、季标题和季内编号、场馆原文及比分证据等。`prefix100-r5-tabfact-repairs-20261208/` 包含完整原表、原链与候选执行见证、两份独立空表和回填模板。尚待正负例双审与预算，共同预检仍为 65/100。原队列成功终态保持，未启动新队列或训练。
+
+## 7 道原链补充负例通过双审与预算，共同预检 65/100（2026-12-08）
+
+A、B 分别完成 7/7，Q1、Q2、Q3、Q4、Q7、Q9、Q10 的 N3 均共同判错。`prefix100-original-negative-followup-20261208/reviewer-AB-batch-20261208.json` 保存逐条依据，`pairs.jsonl` 绑定原题、原链和新负例及双审。真实 3B tokenizer 预算 7/7 合格，原有完整官方隔离报告 7/7 合格，与前 58 条无重复。`joint-preflight.json` 记录 65/100，离 70 门槛差 5 条，未生成正式训练记录和启动训练。
+
+## 7 道通过双审的原题已补做错误对照（2026-12-08）
+
+`scripts/export_original_tabfact_negatives.py` 确认 Q1、Q2、Q3、Q4、Q7、Q9、Q10 的原链五项均已由 A、B 判通过，既无共同判错的旧负例，也不在已预检 58 条中。7 条新 N3 均在 CPU 重放成功，交付与原链不同的非空证据。待审包位于 `prefix100-original-negative-followup-20261208/`，A/B 仅需复审新 N3。共同预检仍为 58/100，若本批双审及预算全通过可达 65/100。
+
+## R4 的 10 道修复题通过双审与预算，共同预检 58/100（2026-12-08）
+
+A、B 分别完成 10/10 条 N1，均判错误，无负例标签分歧。`prefix100-next-tabfact-negatives-20261208/reviewer-AB-batch-20261208.json` 留存逐题依据，`pairs.jsonl` 绑定原题包、R4 正负链及两组审核。`joint-preflight.json` 核实 10 条均无开发及测试集重叠，与前 48 条无来源重复，并用 SHA 核验的原 3B tokenizer 通过 B0–B4 正目标、B3/B4 负目标与 QA 预算。合计 58/100，差 12 条达到 70 门槛。正式训练记录和 GPU 训练均未启动。
+
+## 第二批 10 道 TabFact 修复题的正链双审已入档，负例待审（2026-12-08）
+
+A、B 分别提交 10/10，10 条五项均共同通过。`prefix100-next-tabfact-repairs-20261208/reviewer-AB-batch-20261208.json` 保留依据，写入前已核对题包、候选指纹和真实行域重放。`scripts/export_next_tabfact_negatives.py` 已为这 10 条各生成一条 N1 并实际 CPU 重放，均交付不同的非空证据。待审材料位于 `prefix100-next-tabfact-negatives-20261208/`，含两份空表与回复模板。身份按用户声明记录。共同预检仍为 48/100，需新负例双审及五组预算复核。
+
+## 下一批 10 道 TabFact 修复候选已完成 CPU 重放（2026-12-08）
+
+`scripts/export_next_tabfact_repairs.py` 对未纳入前 48 条且官方来源隔离通过的 Q8、Q22、Q25、Q29、Q31、Q43、Q44、Q55、Q75、Q80 重放新候选，10 条均可执行并交付不同的非空证据。Q43 排除汇总行，Q55 保留所有导演计数，Q75 先独立核对两场比赛再检查合并行域没有混入其他对阵。完整原表、逐步见证及两份空白审核表位于 `runs/clause-collection-server-ready-20261203/prefix100-next-tabfact-repairs-20261208/`。这些是待审正链，尚无双审、负例和预算结果，共同预检仍为 48/100。原队列成功终态保持，未启动训练。
+
+## 第二轮 N3 双审已入档，共同预检 48/100（2026-12-08）
+
+A、B 分别提交 8/8，逐条依据与候选绑定存 `prefix100-repair-negative-followup-v2-20261208/reviewer-AB-batch-20261208.json`。共同判错 6 条：Q14-2、Q18-2、Q40-2、Q45-2、Q54-2、Q73-2 的 N3。Q42-2/N3 为 A 合法、B 错误；Q51-2/N3 为 A 不确定、B 合法，保留分歧。6 条均复核正负链与双审绑定，继承对应官方训练源隔离结论，并用原 3B tokenizer 通过 B0–B4 正目标、B3/B4 负目标和 QA 预算检查。`joint-preflight.json` 核验与前 42 条来源不重叠，现为 48/100，距 70 门槛差 22 条。未构建正式训练记录或启动训练；审核身份按用户声明记录。
+
+## 剩余 8 条修复链的第二轮错误对照已导出（2026-12-08）
+
+`scripts/export_followup_repair_negatives.py` 依据首轮双审找出 8 条仍无共同判错负例的修复链，各导出一条 N3。7 条移除关键字段及可能的替代证据，Q42-2 在积分筛选后只保留首条再分组。8 条均实际 CPU 执行成功，交付结果与正链及 N1/N2 均不同。正式复审材料用 `prefix100-repair-negative-followup-v2-20261208/`；初版仅为本地检查，未发给审核者。两份 N3 审核表待填，已有共同预检仍为 42/100。
+
+## 完整 TabFact 隔离核验完成，共同预检 42/100（2026-12-08）
+
+`scripts/audit_tabfact_repair_isolation.py` 用官方固定提交 `948b5560e2f7f8c9139bd91c7f093346a2bb56a8` 的 ZIP（SHA256 `4f0bffb6e53b59760173dac82979a0e5272c2d97514659ac3f4b44c7a008df4a`）核对开发集 1696 表/12792 题及测试集 1695 表/12779 题。100 条冻结样本的题文、标签和原表与官方训练原件一致。按题目 ID、表 ID、结构指纹及单元格集合指纹，100 条均无重叠；只作数据查重，未跑 test 推理。`prefix100-repair-pair-bindings-20261208/official-tabfact-isolation.json` 保存逐题结果。`joint-preflight.json` 再按原 `approve()` 绑定的实际负例和既有预算核验 33 条原链，并合入 9 条无重叠修复链，42/100 达到当前共同预检条件。修复训练记录尚未构建，离 70/100 门槛仍差 28 条，不启动训练。后续优先为剩余 8 条修复链构造新负例，并处理其他失败来源。官方大 ZIP 保存在 runs 历史产物目录。
+
+## 9 条修复链已绑定负例并通过真实 token 预检（2026-12-08）
+
+`scripts/bind_repair_review_pairs.py` 核对双人审核与候选指纹并重放实际行域，已绑定 9 条修复链及 10 条双方判错的对照。产物位于 `prefix100-repair-pair-bindings-20261208/pairs.jsonl`。`budget-preflight.json` 使用 SHA 核验的原 3B tokenizer，复核每条的 B0–B4 正目标、B3/B4 双审负目标与 QA，9/9 均满足 3584 输入、512 目标和 4096 总预算，且通过目标 token 编码与推理前缀对齐。完整开发集、测试集隔离仍待证实，尚未生成正式训练记录，原审核准入仍为 33/100。未调用模型或训练。
+
+## A、B 的 34 条错误对照复审已入档（2026-12-08）
+
+B 判错误 13、合法 20、不确定 1，逐项依据和口径存 `prefix100-repair-negative-review-20261208/human-B-batch-20261208.json`。B 表 SHA256 `cf6edcf028dbcc84a9eb4a4b73c3ab27138156ceb12a61026cb5071d8d8c9da2`，A 表与候选文件逐字不变。按负例指纹复算，双方共同判错 10 条，覆盖 9/17 条修复链，标签分歧 6 条。其余 8 条为 Q14-2、Q18-2、Q40-2、Q42-2、Q45-2、Q51-2、Q54-2、Q73-2。明细见同目录 `reviewer-AB-completion.json`。这 9 条达到修复链的语义与负例审核条件，下一步建立训练记录绑定并核验共同 token 预算及完整来源隔离。正式原审核准入仍为 33/100。
+
+## 真人 A 的 34 条错误对照判断已入档（2026-12-08）
+
+A 对 34 条错误对照判为错误 11、合法 21、不确定 2，覆盖至少一条判错的修复链 10/17。只写 `prefix100-repair-negative-review-20261208/reviewer-A.jsonl`，保留空表备份及 `human-A-batch-20261208.json` 的原始判断、审核口径和逐条绑定，B 表 0/34。A 表 SHA256 `d88bce6b24146091ab9844ac64061f99f801d87af6802174985032b7d4e27dce`。另外七条修复链的本批候选未获 A 判错，可另构造并复审负例。当前无双方共同判错的新负例，正式原审核准入仍为 33/100。
+
+## 17 条共同通过的修复链已生成错误对照复审材料（2026-12-08）
+
+`scripts/export_repair_negative_review.py` 核对 A、B 的正链标签和候选指纹，用 CPU 执行原链及移除比较对象或交付字段的变体，保留可执行且交付证据不同的候选。实际得到 17 题各 2 条，共 34 条。产物在 `runs/clause-collection-server-ready-20261203/prefix100-repair-negative-review-20261208/`，含逐步见证、回填模板及两份独立空白记录。当前错误负例批准 0。此材料使用独立候选指纹，后续需针对修复正链及对应负例建立训练准入绑定，再核验五组共同预算及完整数据隔离。正式原审核准入仍 33/100，无新模型调用或训练。
+
+## A 与 B 的 24 条修复候选复审已入档（2026-12-08）
+
+用户以审核者 A 身份提交的 24 条结论和原始逐题依据已录入，保留空表备份和 `human-A-events/`。A 表 SHA256 `a316ca251766f39b255845ebb26bff7b42a489b8edd70d9b0dcf0ae96bff16fc`，B 表与原始训练审核输入未变。对照 `prefix100-repair-human-review-20261208/reviewer-AB-completion.json`，两方各有 18 条五项全过，17 条共同全过，3 题各一项分歧：Q30-1 条件、Q11-2 是否支持参考、Q62-2 语义。A 报告 Q6-2、Q11-2、Q41-2 的参考冲突或解释差异，官方标签保持原样。身份按使用者声明记载，同一聊天中提交的记录不表述为盲审。17 条共同通过候选与原 33 条无来源重叠，仍须匹配各候选自己的双审无效负例和共同预算，正式原审核准入 33/100。完整数据隔离仍待补齐。
+
+## 真人 B 已完成全部 24 条修复候选复审（2026-12-08）
+
+Q79-2 五项均通过，r11 的篮板数为 3，支持参考 0，逐项依据存 `prefix100-repair-human-review-20261208/human-B-events/Q79-2.json`。24 条 B 记录、逐题事件和原题包及候选指纹已逐一核对。五项全通过 18 条，至少一项不通过 5 条，Q30-1 条件完整性不确定且其余通过。汇总在同目录 `reviewer-B-completion.json`，B 表 SHA256 为 `7b29eb612e8e112c652361a947cd383e45ddaec666d417e03f85404fc50dcf6a`。同批修复候选 A 表 0/24，等待独立复审。正式审核准入 33/100，候选负例、来源隔离和共同 token 预算仍待核对。
+
+## 修复候选 Q77-2 已由真人 B 复审（2026-12-08）
+
+B 判五项均通过。候选交付全部六行，按两个主客方向均无两队同场记录，支持参考 0。只写修复候选 B 表 Q77-2，逐项依据存 `prefix100-repair-human-review-20261208/human-B-events/Q77-2.json`，旧表已备份。B 修复候选进度 23/24，下一条 Q79-2。正式审核准入 33/100。
+
+## 修复候选 Q76-2 已由真人 B 复审（2026-12-08）
+
+B 判五项均通过。候选四条 GNR 记录建于 1870、1893、1898、1899，任一反例足以支持官方参考 0。只写修复候选 B 表 Q76-2，逐项依据存 `prefix100-repair-human-review-20261208/human-B-events/Q76-2.json`，旧表已备份。B 修复候选进度 22/24，下一条 Q77-2。正式审核准入 33/100。
+
+## 修复候选 Q73-2 已由真人 B 复审（2026-12-08）
+
+B 判五项均通过。r8 保留第 30 集、萨摩亚板球棒标题和来源地 Samoa，支持官方参考 0。只写修复候选 B 表 Q73-2，逐项依据存 `prefix100-repair-human-review-20261208/human-B-events/Q73-2.json`，旧表已备份。B 修复候选进度 21/24，下一条 Q76-2。正式审核准入 33/100。
+
+## 修复候选 Q69-2 已由真人 B 复审（2026-12-08）
+
+B 判五项均通过。原表标题对应 2008 年夏季奥运会，r5 的名次为 6，支持官方参考 0。只写修复候选 B 表 Q69-2，逐项依据存 `prefix100-repair-human-review-20261208/human-B-events/Q69-2.json`，旧表已备份。B 修复候选进度 20/24，下一条 Q73-2。正式审核准入 33/100。
+
+## 修复候选 Q62-2 已由真人 B 复审（2026-12-08）
+
+B 判操作语义、行域及来源见证通过，其余三项不通过。候选只保留第 1 组，缺少第 2 组 Brigitte Foster-Hylton 的 r6。B 对 after heat 1 的组别与时间含义以及 reaction 是否为平均值的说明已存入事件。只写修复候选 B 表 Q62-2，依据存 `prefix100-repair-human-review-20261208/human-B-events/Q62-2.json`，旧表已备份。B 修复候选进度 19/24，下一条 Q69-2。正式审核准入 33/100。
+
+## 修复候选 Q54-2 已由真人 B 复审（2026-12-08）
+
+B 判五项均通过。r2 最高分为 120，平均分恰为 49.76，严格小于 49.76 为假，支持参考 0。只写修复候选 B 表 Q54-2，逐项依据存 `prefix100-repair-human-review-20261208/human-B-events/Q54-2.json`，旧表已备份。B 修复候选进度 18/24，下一条 Q62-2。正式审核准入 33/100。
+
+## 修复候选 Q51-2 已由真人 B 复审（2026-12-08）
+
+B 判五项均通过。r18 的 1987–88 赛季积分恰为 31，严格小于 31 为假，支持参考 0。只写修复候选 B 表 Q51-2，逐项依据存 `prefix100-repair-human-review-20261208/human-B-events/Q51-2.json`，旧表已备份。B 修复候选进度 17/24，下一条 Q54-2。正式审核准入 33/100。
+
+## 修复候选 Q48-2 已由真人 B 复审（2026-12-08）
+
+B 判五项均通过。r8 的距离 c2 为 10.8，累计距离 c3 为 36.2，前者支持参考 0。只写修复候选 B 表 Q48-2，逐项依据存 `prefix100-repair-human-review-20261208/human-B-events/Q48-2.json`，旧表已备份。B 修复候选进度 16/24，下一条 Q51-2。正式审核准入 33/100。
+
+## 修复候选 Q47-2 已由真人 B 复审（2026-12-08）
+
+B 判五项均通过。第 8 场 r2 的比分 `2 - 1 ot` 表示加时获胜，支持官方参考 0。只写修复候选 B 表 Q47-2，逐项依据存 `prefix100-repair-human-review-20261208/human-B-events/Q47-2.json`，旧表已备份。B 修复候选进度 15/24，下一条 Q48-2。正式审核准入 33/100。
+
+## 修复候选 Q45-2 已由真人 B 复审（2026-12-08）
+
+B 判五项均通过。候选保留全表，Edmonton 的 12.41 对应小型、11.07 对应中型，原表无同时满足题面条件的行，支持参考 0。只写修复候选 B 表 Q45-2，逐项依据存 `prefix100-repair-human-review-20261208/human-B-events/Q45-2.json`，旧表已备份。B 修复候选进度 14/24，下一条 Q47-2。正式审核准入 33/100。
+
+## 修复候选 Q43-2 已由真人 B 复审（2026-12-08）
+
+B 仅判行域及来源见证通过。候选将 Total 纳入极值范围且只交付该汇总行，缺少实际生态区证据。原表排除汇总行后 r2 的 39.3% 最高，支持官方参考 1。只写修复候选 B 表 Q43-2，逐项依据存 `prefix100-repair-human-review-20261208/human-B-events/Q43-2.json`，旧表已备份。B 修复候选进度 13/24，下一条 Q45-2。正式审核准入 33/100。
+
+## 修复候选 Q42-2 已由真人 B 复审（2026-12-08）
+
+B 判五项均通过。积分筛选保留 r7、r8，分组后为两个组合，各自组内计数为 1。审核者通过原表与筛选见证核验积分 317 和 315。只写修复候选 B 表 Q42-2，逐项依据存 `prefix100-repair-human-review-20261208/human-B-events/Q42-2.json`，旧表已备份。B 修复候选进度 12/24，下一条 Q43-2。正式审核准入 33/100。
+
+## 修复候选 Q41-2 已由真人 B 复审（2026-12-08）
+
+B 判操作语义、行域及来源见证通过，其余三项不通过，并指出 r22 和 r23 是不同对阵，与参考 1 不一致。该疑点以审核者意见入档，官方参考保持原值。只写修复候选 B 表 Q41-2，逐项依据存 `prefix100-repair-human-review-20261208/human-B-events/Q41-2.json`，旧表已备份。B 修复候选进度 11/24，下一条 Q42-2。正式审核准入 33/100。
+
+## 修复候选 Q40-2 已由真人 B 复审（2026-12-08）
+
+B 判五项均通过。候选保留六行，唯一 Western Oval 记录 r0 的主队为 Footscray、客队为 Hawthorn，支持参考 0。只写修复候选 B 表 Q40-2，逐项依据存 `prefix100-repair-human-review-20261208/human-B-events/Q40-2.json`，旧表已备份。B 修复候选进度 10/24，下一条 Q41-2。正式审核准入 33/100。
+
+## 修复候选 Q18-2 已由真人 B 复审（2026-12-08）
+
+B 判五项均通过。r25 位置 back、顺位 327，均与题面不符，支持参考 0。只写修复候选 B 表 Q18-2，逐项依据存 `prefix100-repair-human-review-20261208/human-B-events/Q18-2.json`，旧表已备份。B 修复候选进度 9/24，下一条 Q40-2。正式审核准入 33/100。
+
+## 修复候选 Q14-2 已由真人 B 复审（2026-12-08）
+
+B 判五项均通过。r4 党派为共和党，结果表明 Del Latta 退休、共和党保住席位，支持参考 0。只写修复候选 B 表 Q14-2，逐项依据存 `prefix100-repair-human-review-20261208/human-B-events/Q14-2.json`，旧表已备份。B 修复候选进度 8/24，下一条 Q18-2。正式审核准入 33/100。
+
+## 修复候选 Q11-2 已由真人 B 复审（2026-12-08）
+
+B 判五项均通过，采用 c2（score）作为比分列，r5 同时满足赛事、日期和比分，支持官方参考 1。只写修复候选 B 表 Q11-2，逐项依据存 `prefix100-repair-human-review-20261208/human-B-events/Q11-2.json`，旧表已备份。B 修复候选进度 7/24，下一条 Q14-2。正式审核准入 33/100。
+
+## 修复候选 Q6-2 已由真人 B 复审（2026-12-08）
+
+B 判操作语义、行域及来源见证通过，其余三项不通过。候选只交付 St Kilda 的 r0，缺少 Melbourne 的得分，无法判断两队分差。只写修复候选 B 表 Q6-2，逐项依据存 `prefix100-repair-human-review-20261208/human-B-events/Q6-2.json`，旧表已备份。B 修复候选进度 6/24，下一条 Q11-2。正式审核准入 33/100。
+
+## 修复候选 Q5-2 已由真人 B 复审（2026-12-08）
+
+B 将五项均判通过。候选保留 r2 建筑与名次 3，严格小于或大于 3 均为假，支持官方参考 0。只写修复候选 B 表 Q5-2，逐项依据存 `prefix100-repair-human-review-20261208/human-B-events/Q5-2.json`，旧表已备份。B 修复候选进度 5/24，下一条 Q6-2。正式审核准入 33/100。
+
+## 修复候选 Q56-1 已由真人 B 复审（2026-12-08）
+
+B 将五项均判通过。候选保留 r0–r7，2 月 5 条、4 月 3 条，重复轮次标签按实际出赛记录分别计数，支持参考 1。仅写修复候选 B 表 Q56-1，依据存 `prefix100-repair-human-review-20261208/human-B-events/Q56-1.json`，旧表已备份。B 修复候选进度 4/24，下一条 Q5-2。正式审核准入 33/100。
+
+## 修复候选 Q30-2 已由真人 B 复审（2026-12-08）
+
+B 将条件完整性判为不通过，其余四项通过。候选只保留 Lavín 的 r18，未覆盖 Junqueira 积分和时间关系，r18 的 0 分足以否定整句。只写修复候选 B 表 Q30-2，逐项依据在 `prefix100-repair-human-review-20261208/human-B-events/Q30-2.json`。B 修复候选进度 3/24，下一条 Q56-1。正式审核准入 33/100。
+
+## 修复候选 Q30-1 已由真人 B 复审（2026-12-08）
+
+B 将条件完整性判为不确定，其余四项通过。时间差参照不明，Lavín 积分 0 已足以反驳 24 分并支持参考 0。仅写修复候选 B 表 Q30-1（`960e5d447b3c8b2b333d5f1e88cc02aec936b9143605398ac8e0dcd617379e65`），事件为 `prefix100-repair-human-review-20261208/human-B-events/Q30-1.json`。不确定以 `null` 存储，并在已签记录与事件中明确注明。B 修复候选进度 2/24，下一条 Q30-2。正式审核准入 33/100。
+
+## 修复候选 Q13-1 已由真人 B 复审（2026-12-08）
+
+B 对 Q13-1 五项均判通过，依据为 `c1 in [...]` 保留 r2、r9，`c3` 分别记录 138 和 140，支持参考 0。已绑定候选 `46eda257da330e1fa4b47f0cce6e7b4faab093d7e6e33567a1261d6759dcb4aa`，只写修复候选 B 表首条，事件在 `prefix100-repair-human-review-20261208/human-B-events/Q13-1.json`，旧 B 表有备份。修复候选 B 进度 1/24，A 待审。下一条 Q30-1，之后 Q30-2。正式训练审核准入 33/100。
+
+## 修复候选复审材料已导出（2026-12-08）
+
+`scripts/export_repair_review.py` 重新核对全部 81 份原题包与 v3 的逐题 CPU 重放结果，导出 23 题、24 条候选（Q30 有两版）。`runs/clause-collection-server-ready-20261203/prefix100-repair-human-review-20261208/` 含完整原表、原链与候选见证、候选指纹、官方参考及两份空白审核表。顺序优先 Q13-1、Q30-1/Q30-2、Q56-1。第 5 项核查候选保留的证据能否支持官方参考，候选没有新生成答案。本批仅复审候选证据，错误负例和正式训练准入另行核对。当前无新增批准，准入 33/100。
+
+## 真人审核者 B 的 Q1 复核已入档（2026-12-08）
+
+B 根据更正后的表格将 Q1 五项都判通过、N1 判合法、N2 判错误。仅更新 `prefix100-human-review/reviewer-B-human.jsonl` 首条，新 SHA256 为 `1d559d1ee5a75267e0bc831b4f7ea2de3723ffde35209759956538f698a95e33`。`human-B-events/001-recheck-20261208.json` 保存用户理由、新旧记录、输入哈希和复算结果，原 B 表存 `reviewer-B-human.before-q1-recheck-20261208.jsonl`。用正式 `approve()` 复算，双方五项均通过增至 40/81，负例标签分歧降至 42/161。A 将 Q1 两条变异均判合法，因此 Q1 无双方共同判错的负例，审核准入仍为 33/100。下方旧进度的 Q1 待办已结，完整来源隔离和共同 token 预算仍待完成。
+
+## 同列跨实体证据候选完成 CPU 重放（2026-12-08）
+
+`scripts/inspect_review_repairs.py` 新增同列比较候选。原链逐次筛选不同文本并删空时，分别在共同输入域重放两个已在题面出现的条件。两边各有匹配且行域不交叠后，用现有 `in` 过滤保留并集，并验证候选行域等于两边的原行集合。后续聚合或筛选列为待审，复审需判断证据能否覆盖整题。81 包重放得到 3 份这类候选，Q13 Nicklaus r9 与 Pate r2，Q30 Lavín r18 与 Junqueira r1，Q56 February r3–r7 与 April r0–r2。完整输出在 `runs/clause-collection-server-ready-20261203/prefix100-review-repairs-v3-20261208/`。不同列的成对条件和非相邻过滤待后续处理。审核文件及题包 SHA 一致，正式准入仍为 33/100，Q1 真人 B 复核和正式训练条件待完成。
+
+## 空结果证据修复候选完成 CPU 重放（2026-12-08）
+
+`scripts/inspect_review_repairs.py` 通过原题包重放 81 条操作链并核验行域见证。21 条空终态产生保留删空前行的候选，证据按稳定列 ID 显示，延后比较的操作另列供复审。7 题触发极值范围告警，其中包含 Q8、Q55、Q81。161 条原变异中 92 条可见值和有序行域相同、56 条有变化、13 条执行失败；这些统计只说明重放结果，语义判断仍由人工给出。正式产物位于 `runs/clause-collection-server-ready-20261203/prefix100-review-repairs-v2-20261208/`，先前关键词较窄的初版保留供对比。原队列归档终态 exit0，未启动新队列。A、真人 B 和原题包 SHA 均一致，审核准入 33/100，Q1 仍待真人 B 复核。跨实体比较计划修复、候选语义双审、完整来源隔离和共同 token 预算仍待完成。
+
+## 真人审核者B Q1–Q81已完成转录（2026-12-07）
+
+用户确认自己是审核者B，并提交Q1–Q10的逐题结论及理由；Q11–Q81标签按用户提供的审核者B记录转录。真人B表为 `runs/clause-collection-server-ready-20261203/prefix100-human-review/reviewer-B-human.jsonl`，81/81条均绑定原题包。Q1、Q8曾发生录入顺序错误，已按用户原始五项顺序更正，并在对应事件中注明；Q1–Q10的逐题理由保存在 `human-B-events/001.json` 至 `010.json`，Q11–Q81标签事件保存在 `human-B-events/011.json` 至 `081.json`。未改A表、独立AI-B表或原始题包。B真人表SHA256=`92e4608c273829b63ac689eab0b09780514566a95b86eb2a32d8ca4477cf6ef5`；原空白模板备份和更正前备份均保留。
+
+按正式 `approve` 规则复算：81题中，A/B五项正链检查均通过且至少一条相同负候选均被双方判为错误的有 **33/100** 次尝试；其余19次失败仍计入100题分母。正链标签一致78/81；负候选标签有43处不同，保留分歧、不自动合并。33/100低于70/100门槛，且完整来源隔离和五组真实token共同预算尚待通过，故不训练、不扩采、不启动GPU。用户身份与独立性按其声明登记，程序不能独立验证审核者身份或盲审过程。
+
+## 人工审核门槛CPU离线诊断完成（2026-12-07）
+
+按 `tableqa/domain_supervision.py::approve` 的核心准入条件，只读核对A/B审核、题包和coverage：100次中81 candidate_complete、19 failed（条件6、计划13）；两位真人各审81份。两人五项正链检查全部通过39/81；至少共同判一条负候选无效72/81；同时满足者33/100，低于70门槛。48条未联合批准中39条为正链未全过但有共同无效负例，6条正链全过但无共同无效负例，3条两项均不满足。161条负候选有43个标签分歧（40个删步骤、3个反转排序）；正链标签差异涉及Q1、Q5、Q8共4个检查字段。各正链项至少一位审核者未通过：条件完整性15、操作语义24、行域见证11、证据完整39、答案支持39（类别重叠，不可相加）。
+
+### Q1审核材料展示错误更正
+
+助手此前展示Q1时将c2/c3表格值错移，误显示r2的general classification为Evgeni Berzin；原表实际r2、r3的c2均为moreno argentin，Evgeni Berzin在c3 points classification。冻结teacher trace和题包均确认筛c2后输出r4–r23，再筛winner后为r21。Q1真人B已保存的行域/负例判断可能受助手错误展示影响；保留原记录，不自行改签，等待B按更正材料重新判断。更正说明保存在`review-gate-diagnosis-20261207/q1-reviewer-b-recheck-note.json`。其他统计按已签标签计算，当前仍33/100；没有模型调用或训练。
+诊断报告和48条未批准逐题清单位于 `runs/clause-collection-server-ready-20261203/review-gate-diagnosis-20261207/`。报告提出的CPU优先修复方向为：实际执行重放校验行域见证；保持全局最值与跨实体比较的比较域；给否定命题保留反证行而非单靠空结果；仅把重放确认确实缺失关键条件/证据的变异作为待审负例。以上均是待验证方向，不是已实现或已提分的结论。原审核标签、AI-B记录和题包未改动；未调用模型、训练或启动GPU。正式训练仍需至少70/100、完整来源隔离和五组共同token预算全部通过。
+## AI审核者B第1–81题已填完（2026-12-07，当前状态）
+
+用户明确指定助手担任AI审核者B。已依据81份原题包逐条填写 `runs/clause-collection-server-ready-20261203/prefix100-human-review/reviewer-B.jsonl`，全部标记 `reviewer_id=reviewer_B`、`reviewer_type=ai`；逐题事件记录在 `ai-B-events/001.json` 至 `081.json`，分批修改前备份为 `reviewer-B.before-ai-*.jsonl`。本次未修改A真人审核记录或原始 `packets.jsonl`；A文件SHA256=`6a1dd5ca6bed18c4a22d5ace6c4ddc3379e63a67041984bca666ada1bb3cf29e`，题包SHA256=`3500e185c1ae34363a5ef3dadeebf0108037ddae0995eec13639a434faf2b9a6`，B完成版SHA256=`9046c3f050b89b0a6a677619adb0a86870272c2cd1e9452f8ae570eb760af0d5`。AI审核并非盲审：本对话中已出现A的判断，B事件记录了这一限制。
+
+B的正链逐项通过数：条件完整72/81、语义57/81、行域见证80/81、证据充分43/81、答案支持43/81；160条可比负候选中，68条判为无效、93条判为有效（另有1题只有一条候选）。与A逐项对比后，正链分歧为：条件11题、语义2题、行域9题、证据2题、答案支持2题；160条可比负候选中有69条结论不同，需保留分歧供后续裁决，不能将AI判定自动覆盖A。
+
+AI审核不等同第二位真人签审；当前不构成双人真人批准，不批准训练或自动扩采。不得把81条AI记录标成human，也不得据此声称盲审或双盲完成。
+
+## 历史快照：审核者A第81题已按用户明确判断保存（2026-12-07，B审核开始前）
+
+用户第81题条件完整性、原链语义、最终证据及答案支持判不通过，行域/来源见证通过；N1错误、N2合法。已仅更新 `prefix100-human-review/reviewer-A.jsonl` 第81条，绑定 `e4debcdf0a269522a899ea648657feae15b3ac816dec5ab1f4272ee5b22a3e67`、样本 `2-12126919-1.html.csv:8`；`human-A-events/081.json` 保存判断映射与理由，`reviewer-A.before-081.jsonl` 保存修改前副本。该记录是B审核开始前的快照：当时A已审81/81、B0/81。现已由AI B完成81/81；AI身份不等同真人双审，双人真人批准仍为0，仍不得批准训练。
+
+## 审核者A第71题已按用户明确判断保存（最新人工进度）
+
+用户第71题五项检查均通过，N1/N2均判错误。已仅更新 `prefix100-human-review/reviewer-A.jsonl` 第71条，绑定 `746b8b9141dc66491367398aa7295a7cce669542c4353b648437015c18acd0ce`、样本 `2-14342592-3.html.csv:0`；`human-A-events/071.json` 保存判断映射与理由，`reviewer-A.before-071.jsonl` 保存修改前副本。Reviewer B 与 `packets.jsonl` SHA256保持不变。A已审71/81、B0/81，双人批准仍0，未批准训练。当前待展示第72题 `568cc472684d884e03349f04a439c8264f10cba896f390aeb53de45e7ded483a`，待用户独立判断。
+
+## 审核者A第70题已按用户明确判断保存（最新人工进度）
+
+用户第70题五项正链检查均通过，N1/N2均错误。已仅更新 `runs/clause-collection-server-ready-20261203/prefix100-human-review/reviewer-A.jsonl` 第70条，样本 `2-10775890-12.html.csv:1`；r0满足Junction Oval、16 July 1960、24700。`human-A-events/070.json` 保存判断，`reviewer-A.before-070.jsonl` 保存修改前副本；B与packets SHA不变。未批准训练，第二位真人审核仍缺。当前待展示第71题。A已审70/81、B0/81。
+
+## 审核者A第69题已按用户明确判断保存（最新人工进度）
+
+用户第69题：条件、原链语义、行域/来源通过；证据充分性与答案支持不通过；N1/N2均错误。已仅更新 `runs/clause-collection-server-ready-20261203/prefix100-human-review/reviewer-A.jsonl` 第69条，样本 `2-17085947-32.html.csv:8`；用户确认r5 Nicola Spirig排名6，链筛=7后空集，未保留排名6反证。`human-A-events/069.json` 保存理由，`reviewer-A.before-069.jsonl` 保存原记录；B与packets SHA不变，未批准训练。当前待展示第70题。A已审69/81、B0/81。
+
+## 审核者A第68题已按用户明确判断保存（最新人工进度）
+
+用户第68题五项正链检查均通过，N1/N2均错误。已仅更新 `runs/clause-collection-server-ready-20261203/prefix100-human-review/reviewer-A.jsonl` 第68条，样本 `1-25851971-1.html.csv:3`；筛前7集后筛Karin Gist仅余r6，用户据此判定“All episodes up to 7”命题为假且证据充分。`human-A-events/068.json` 保存判断，`reviewer-A.before-068.jsonl` 保存旧记录；B及packets SHA不变，未批准训练。当前待展示第69题。A已审68/81、B0/81。
+
+## 审核者A第67题已按用户明确判断保存（最新人工进度）
+
+用户第67题五项正链检查均通过，N1/N2均错误。已仅更新 `runs/clause-collection-server-ready-20261203/prefix100-human-review/reviewer-A.jsonl` 第67条，样本 `2-16652101-4.html.csv:1`；r5为成绩7.26、道次8。`human-A-events/067.json` 保存判断，`reviewer-A.before-067.jsonl` 保存修改前副本；B和packets SHA不变。未批准训练，第二位真人审核仍缺。当前待展示第68题。A已审67/81、B0/81。
+
+## 审核者A第66题已按用户明确判断保存（最新人工进度）
+
+用户第66题五项正链检查均通过；唯一提供的N1判错误；题包未提供N2，用户标记无法判断。已仅更新 `runs/clause-collection-server-ready-20261203/prefix100-human-review/reviewer-A.jsonl` 第66条，样本 `2-11916083-13.html.csv:0`。用户确认过滤后的r0、r2、r4、r6、r8、r10共6行均属于coin and puck set。`human-A-events/066.json` 记录N2未提供，`reviewer-A.before-066.jsonl` 保存修改前副本；B与packets SHA不变，未批准训练。当前待展示第67题。A已审66/81、B0/81。
+
+## 审核者A第65题已按用户明确判断保存（最新人工进度）
+
+用户第65题五项正链检查均通过，N1/N2均错误。已仅更新 `runs/clause-collection-server-ready-20261203/prefix100-human-review/reviewer-A.jsonl` 第65条，样本 `2-1598164-6.html.csv:0`；r2和r3分别为2010年1月Africa Open与Joburg Open。`human-A-events/065.json` 保存判断，`reviewer-A.before-065.jsonl` 保存修改前副本；B和packets SHA不变。未批准训练，第二位真人审核仍缺。当前待展示第66题。A已审65/81、B0/81。
+
+## 审核者A第64题已按用户明确判断保存（最新人工进度）
+
+用户第64题：条件完整性和原链语义不通过；行域/来源、证据及答案支持通过；N1/N2均错误。已仅更新 `runs/clause-collection-server-ready-20261203/prefix100-human-review/reviewer-A.jsonl` 第64条，样本 `2-10885968-6.html.csv:6`。用户将tie解释为平局；原链只定位对阵r2，未比较比分。r2双方108与136，非平局；原表证据支持假答案。`human-A-events/064.json` 保存判断，`reviewer-A.before-064.jsonl` 备份原记录；B与packets SHA不变，未批准训练。当前待展示第65题。A已审64/81、B0/81。
+
+## 审核者A第63题已按用户明确判断保存（最新人工进度）
+
+用户第63题五项正链检查均通过，N1/N2均错误。已仅更新 `runs/clause-collection-server-ready-20261203/prefix100-human-review/reviewer-A.jsonl` 第63条，样本 `1-22078972-2.html.csv:1`；r6为季内第7集且18.15百万为全季最大观众数。`human-A-events/063.json` 保存判断，`reviewer-A.before-063.jsonl` 保存修改前副本；B与packets SHA不变。未批准训练，第二位真人审核仍缺。当前待展示第64题。A已审63/81、B0/81。
+
+## 审核者A第62题已按用户明确判断保存（最新人工进度）
+
+用户第62题：条件完整性、原链语义、证据、答案支持不通过；行域/来源见证通过；N1/N2均错误。已仅更新 `runs/clause-collection-server-ready-20261203/prefix100-human-review/reviewer-A.jsonl` 第62条，样本 `2-18578883-3.html.csv:1`。用户指出“heat 1”被用作小组1，但Brigitte Foster-Hylton实际在小组2（r6），反应时间0.162；原链机械行域正确但筛选映射错。`human-A-events/062.json` 保存理由，`reviewer-A.before-062.jsonl` 保存修改前副本；B与packets SHA不变，未批准训练。当前待展示第63题。A已审62/81、B0/81。
+
+## 审核者A第61题已按用户明确判断保存（最新人工进度）
+
+用户第61题五项正链检查均通过，N1/N2均错误。已仅更新 `runs/clause-collection-server-ready-20261203/prefix100-human-review/reviewer-A.jsonl` 第61条，样本 `2-16175675-2.html.csv:0`；r21满足圈数<20、发车位21、Aprilia三条件。`human-A-events/061.json` 保存判断，`reviewer-A.before-061.jsonl` 保存修改前副本；B与packets SHA不变。未批准训练，第二位真人审核仍缺。当前待展示第62题。A已审61/81、B0/81。
+
+## 审核者A第60题已按用户明确判断保存（最新人工进度）
+
+用户第60题五项正链检查均通过，N1/N2均错误。已仅更新 `runs/clause-collection-server-ready-20261203/prefix100-human-review/reviewer-A.jsonl` 第60条，样本 `2-10158277-2.html.csv:2`；全表仅r20标注Accident且车手为Adrian Sutil。`human-A-events/060.json` 保存判断，`reviewer-A.before-060.jsonl` 保存修改前副本；B与packets SHA不变。未批准训练，第二位真人审核仍缺。当前待展示第61题。A已审60/81、B0/81。
+
+## 审核者A第59题已按用户明确判断保存（最新人工进度）
+
+用户第59题五项正链检查通过，N1/N2均错误。已仅更新 `runs/clause-collection-server-ready-20261203/prefix100-human-review/reviewer-A.jsonl` 第59条，样本 `2-11548185-5.html.csv:2`；按用户本题判定口径，“season 5”对应表中季内集数05（第5集），r4日期符合。`human-A-events/059.json` 保存用户结论，`reviewer-A.before-059.jsonl` 保存修改前副本；B与packets SHA不变。未批准训练，第二位真人审核仍缺。当前待展示第60题。A已审59/81、B0/81。
+
+## 审核者A第58题已按用户明确判断保存（最新人工进度）
+
+用户第58题五项正链检查均通过，N1/N2均错误。已仅更新 `runs/clause-collection-server-ready-20261203/prefix100-human-review/reviewer-A.jsonl` 第58条，样本 `2-10784349-12.html.csv:0`；用户确认11 July 1964的6场计数满足至少6场。`human-A-events/058.json` 保存判断，`reviewer-A.before-058.jsonl` 保存修改前副本；B与packets SHA不变。未批准训练，第二位真人审核仍缺。当前待展示第59题。A已审58/81、B0/81。
+
+## 审核者A第57题已按用户明确判断保存（最新人工进度）
+
+用户第57题五项正链检查均通过，N1/N2均错误。已仅更新 `runs/clause-collection-server-ready-20261203/prefix100-human-review/reviewer-A.jsonl` 第57条，样本 `2-17982112-1.html.csv:2`；r5为Leopold Lions，主场Leopold Memorial Park。`human-A-events/057.json` 保存判断，`reviewer-A.before-057.jsonl` 保存修改前副本；B与packets SHA不变。未批准训练，第二位真人审核仍缺。当前待展示第58题。A已审57/81、B0/81。
+
+## 审核者A第56题已按用户明确判断保存（最新人工进度）
+
+用户第56题：条件完整性通过；原链语义、行域/来源、证据、答案支持不通过；N1/N2均错误。已仅更新 `runs/clause-collection-server-ready-20261203/prefix100-human-review/reviewer-A.jsonl` 第56条，样本 `1-26958265-17.html.csv:4`。用户指出February与April筛选被串为同列AND，应该分别计数（February 5场，April 3场）后比较。`human-A-events/056.json` 保存判断，`reviewer-A.before-056.jsonl` 保存修改前副本；B与packets SHA不变，未批准训练。当前待展示第57题。A已审56/81、B0/81，双人批准0。
+
+## 审核者A第55题已按用户明确判断保存（最新人工进度）
+
+用户第55题：条件完整性、原链语义、证据、答案支持不通过；行域/来源通过；N1合法、N2错误。已仅更新 `runs/clause-collection-server-ready-20261203/prefix100-human-review/reviewer-A.jsonl` 第55条，样本 `1-2453243-3.html.csv:1`。用户指出链先筛Virgil Fabian再取最大，丢掉其他导演比较对象；实际Virgil=7、Steve=4、其余各1，标签为真但原链没证明。`human-A-events/055.json` 保存判断，`reviewer-A.before-055.jsonl` 保存旧记录；B与packets SHA不变，未批准训练。当前待展示第56题。A已审55/81、B0/81，双人批准0。
+
+## 审核者A第54题已按用户明确判断保存（最新人工进度）
+
+用户第54题：条件完整性、原链语义、行域/来源通过；证据充分性与答案支持不通过；N1/N2均错误。已仅更新 `runs/clause-collection-server-ready-20261203/prefix100-human-review/reviewer-A.jsonl` 第54条，样本 `1-10621256-1.html.csv:2`。用户确认r2最高分120、平均分恰为49.76，不满足严格小于；链以空集结束，未保留等值反证。`human-A-events/054.json` 保存判断和理由，`reviewer-A.before-054.jsonl` 保存修改前副本；B与packets SHA不变，未批准训练。当前待展示第55题。A已审54/81、B0/81，双人批准0。
+
+## 审核者A第53题已按用户明确判断保存（最新人工进度）
+
+用户第53题五项正链检查通过，N1/N2均错误。已仅更新 `runs/clause-collection-server-ready-20261203/prefix100-human-review/reviewer-A.jsonl` 第53条，样本 `2-1252129-1.html.csv:1`；用户确认1961–1964区间内排名数字最小的是r4（1962年第4名），即最佳排名。`human-A-events/053.json` 保存判断和理由，`reviewer-A.before-053.jsonl` 保存修改前副本；B与packets SHA不变。未批准训练，因第二位真人审核尚缺。当前待展示第54题。A已审53/81、B0/81。
+
+## 审核者A第52题已按用户明确判断保存（最新人工进度）
+
+用户第52题五项正链检查均通过，N1/N2均错误。已仅更新 `runs/clause-collection-server-ready-20261203/prefix100-human-review/reviewer-A.jsonl` 第52条，样本 `2-1151047-4.html.csv:0`；r5同时满足初始BMI=42.2与Heba Salama。`human-A-events/052.json` 保存用户判断，`reviewer-A.before-052.jsonl` 保存修改前副本；Reviewer B与packets SHA256保持不变。未批准训练，双人批准仍0。当前待展示第53题。A已审52/81、B0/81。
+
+## 审核者A第51题已按用户明确判断保存（最新人工进度）
+
+用户第51题：条件完整性、原链语义、行域/来源通过；证据充分性与答案支持不通过；N1/N2均错误。已仅更新 `runs/clause-collection-server-ready-20261203/prefix100-human-review/reviewer-A.jsonl` 第51条，样本 `1-14460085-3.html.csv:6`。用户确认r18 Racing de Córdoba在1987–88积分为31，不满足严格小于31；原链得空集但未保留反证。`human-A-events/051.json` 保存理由，`reviewer-A.before-051.jsonl` 保存修改前副本；B与packets SHA不变，未批准训练。当前待展示第52题。A已审51/81、B0/81，双人批准0。
+
+## 审核者A第50题已按用户明确判断保存（最新人工进度）
+
+用户第50题：条件完整性与原链语义不通过；行域/来源见证通过；证据和答案支持不通过；N1/N2均错误。已仅更新 `runs/clause-collection-server-ready-20261203/prefix100-human-review/reviewer-A.jsonl` 第50条，样本 `2-17337726-61.html.csv:3`。用户指出题目要求识别并计数获胜者，原链只按agg分成14组并取并列最大值，没有回答题意。`human-A-events/050.json` 保存判断，`reviewer-A.before-050.jsonl` 保存修改前副本；B及packets SHA不变，未批准训练。当前待展示第51题。A已审50/81、B0/81，双人批准0。
+
+## 审核者A第49题已按用户明确判断保存（最新人工进度）
+
+用户第49题：条件完整性与原链语义通过；行域/来源、证据、答案支持不通过；N1合法、N2错误。已仅更新 `runs/clause-collection-server-ready-20261203/prefix100-human-review/reviewer-A.jsonl` 第49条，样本 `2-17102076-9.html.csv:9`。用户明确指出原表r7为New York且场馆Madison Square Garden，而“场馆≠MSG”的操作本应剔除r7，见证却保留r7，操作与见证矛盾。`human-A-events/049.json` 保存理由，`reviewer-A.before-049.jsonl` 保存旧记录；B与packets SHA不变，未批准训练。当前待展示第50题。A已审49/81、B0/81，双人批准0。
+
+## 审核者A第48题已按用户明确判断保存（最新人工进度）
+
+用户第48题：条件、原链语义、行域/来源通过；证据充分性与答案支持不通过；N1/N2均错误。已仅更新 `runs/clause-collection-server-ready-20261203/prefix100-human-review/reviewer-A.jsonl` 第48条，样本 `2-18506777-1.html.csv:4`。用户确认 r8 距离列=10.8，累计距离列=36.2；原链使用距离列正确，但空集未保留反证。`human-A-events/048.json` 保存判断和理由，`reviewer-A.before-048.jsonl` 保存修改前副本；Reviewer B 与 packets SHA256 未变，未批准训练。当前待展示第49题。A已审48/81、B0/81，双人批准仍0。
+
+## 审核者A第47题已按用户明确判断保存（最新人工进度）
+
+用户第47题：条件、原链语义、行域/来源通过；证据充分性与答案支持不通过；N1/N2均错误。已仅更新 `runs/clause-collection-server-ready-20261203/prefix100-human-review/reviewer-A.jsonl` 第47条，样本 `2-15950317-3.html.csv:7`。用户指出 r2 比分为 2–1 OT，可支持“第8场并非常规时间获胜”，但原链以空集结束、未保留该反证。`human-A-events/047.json` 保存逐项判断和理由，`reviewer-A.before-047.jsonl` 保存修改前副本；Reviewer B 与 packets SHA256 不变，未批准训练。当前待展示第48题。A已审47/81、B0/81，双人批准仍0。
+
+## 审核者A第46题已按用户明确判断保存（最新人工进度）
+
+用户第46题：条件完整性、原链语义、证据充分性和答案支持均不通过；行域/来源通过；N1/N2均错误。已仅更新 `runs/clause-collection-server-ready-20261203/prefix100-human-review/reviewer-A.jsonl` 第46条，样本 `2-17201619-10.html.csv:5`。用户指出题目询问12首MV平均时长，原链只按时长分组计数后筛5:30，未计算平均；实际约4:17。`human-A-events/046.json` 保存用户判断与理由，`reviewer-A.before-046.jsonl` 保存修改前副本；Reviewer B与题包SHA256未变，未批准训练。当前待展示第47题。A已审46/81、B0/81，双人批准仍0。
+
+## 审核者A第45题已按用户明确判断保存（最新人工进度）
+
+用户第45题：条件完整性、原链语义、行域/来源见证通过；证据充分性与答案支持不通过；N1/N2均错误。已仅更新 `runs/clause-collection-server-ready-20261203/prefix100-human-review/reviewer-A.jsonl` 第45条，样本 `1-2082992-5.html.csv:4`。用户指出两值在r9（Edmonton）中互换：小型=12.41、中型=11.07；空集没保留这条反证。`human-A-events/045.json` 保存逐项判断和理由，`reviewer-A.before-045.jsonl` 保存修改前副本；Reviewer B 与 packets SHA256 保持不变，未批准训练。当前待展示第46题。A已审45/81、B0/81，双人批准仍0。
+
+## 审核者A第44题已按用户明确判断保存（最新人工进度）
+
+用户第44题：条件、原链语义、行域/来源均通过；证据充分性与答案支持不通过；N1/N2均合法。已仅更新 `runs/clause-collection-server-ready-20261203/prefix100-human-review/reviewer-A.jsonl` 第44条，样本 `2-17326036-5.html.csv:3`；正链筛 November 18 后再筛 T. J. Ford (18) 得空集。用户认定语义结论正确，但最终证据未保留 Danny Granger (34) 这一反证。`human-A-events/044.json` 保存逐项判断和理由，`reviewer-A.before-044.jsonl` 保存修改前副本；Reviewer B 与 packets SHA256 保持不变。未批准训练。当前待展示第45题，须等待用户独立判断。A已审44/81、B0/81，双人批准仍0。
+
 # Table-understanding 项目指南
+
+## 审核者A第22题已按完整表复核后判断保存（最新）
+
+用户第22题最终判断：条件完整性不通过、原链语义不通过、行域及来源见证通过、证据充分性不通过、答案支持不通过；N1错误、N2合法。理由为真实第2轮只有2场而非3场；原链取最大组回答了错误问题，N2删除该错误步骤后保留分组计数。已保存human-A-events/022及A第22条，B与packets未改。A22/81、B0/81、双人批准0。当前第23题待审。
+
+## 审核者A第13题已记录（最新人工进度）
+
+用户第13题条件完整性通过，原链语义、行域见证、证据充分性和答案支持均不通过，N1/N2均错误。已仅更新prefix100-human-review的A第13条；event/backup留档，Reviewer B与packets未改。A13/81、B0/81、双人批准0；标记为“答案碰巧命中参考标签但过程无证据”，未批准训练。当前展示第14题`7f43a7ae776aa2654d95a07e095afaca97fc8cfaef58a15c8385d3213fcda82f`。
+
+## 审核者A第9题已记录（最新人工进度）
+
+用户第9题五项正链检查全部通过，N1/N2均判合法。已仅更新 `runs/clause-collection-server-ready-20261203/prefix100-human-review/reviewer-A.jsonl` 第9条；`human-A-events/009.json` 保存用户理由与判断映射，`reviewer-A.before-009.jsonl` 保存修改前副本。Reviewer B 与 `packets.jsonl` SHA256 保持不变。A已审9/81、B0/81，双人批准仍0；本题没有确认的错误负例，不批准训练。用户要求每次回答后自动展示下一题；当前展示第10题 `e5ccd2e784b0222c5e7f77476c83098808c23f35c68ef82b13f55e3f4353c3dc`，等待用户判断。未启动训练、GPU或扩采。
+
+## 审核者A第8题已记录（最新人工进度）
+
+用户第8题判断：条件完整性通过、原链语义不通过、行域见证通过、证据充分性不通过、答案支持不通过；N1合法，N2错误。已仅更新 `runs/clause-collection-server-ready-20261203/prefix100-human-review/reviewer-A.jsonl` 第8条；`human-A-events/008.json` 保存用户原意与逐项映射，`reviewer-A.before-008.jsonl` 保存修改前副本。Reviewer B 与 `packets.jsonl` SHA256 保持不变。A已审8/81、B0/81，双人批准仍0；正链被A拒绝但尚无B复核，不批准训练。当前待审第9题 `681b53434b2d30bbd82668a5f0adb83b761e698a2d4b1e8581bedc9014296f51`，需展示材料后等待用户判断。未启动训练、GPU或扩采。
+
+## 审核者A第7题已按用户明确判断保存（最新人工进度）
+
+用户第7题五项检查均通过，N1/N2均合法。已仅更新 `runs/clause-collection-server-ready-20261203/prefix100-human-review/reviewer-A.jsonl` 第7条，绑定 `829d652349905cb69d3cb22ede37a037e699abc31fd93782b7b9e51ae626a104`、样本 `2-14649522-2.html.csv:3`；`human-A-events/007.json` 保存用户原意与映射，`reviewer-A.before-007.jsonl` 保留修改前副本。Reviewer B 与 `packets.jsonl` 的 SHA256 均保持不变。A已审7/81、B0/81，双人批准仍0；本题两条负候选均被判合法，没有因此产生可用的错误负例，不批准训练。当前待展示第8题 `ba0c31ce4474467d560a2496c39a2c368b45cfd889c683e5311ddcc5fadbf420`，须等待用户独立判断。未启动训练、GPU或扩采。
+
+## 审核者A第6题拒绝正链并标记参考不一致迹象（最新人工进度）
+
+用户第6题仅conditions_complete=true，其余positive_semantically_valid/domains_valid/evidence_complete/answer_faithful=false，N1/N2 negative_invalid均true。已只更新A第6条c3559003c42cb9e23a4501ccd9813a4b61c4bc342b1060fecb9b5f58a04f9505；human-A-events/006.json逐字保留用户详细理由（St Kilda73与Melbourne53、跨行/主客列错位、错误阈值和比较符、空证据不能支持0、N1数值歧义、N2仍空），before-006保留旧A，其余A/B/packets SHA保持。官方reference仍0，另留用户报告的不一致标志，不改标签/旧分数/旧归档。A6/81，其中前5正链检查全通过、1正链拒绝；B0/81、双人批准0，未训练。当前展示第7题829d652349905cb69d3cb22ede37a037e699abc31fd93782b7b9e51ae626a104：Detroit Lions观众60594，待判断。
+
+## 审核者A第5题明确结论已保存（最新人工进度）
+
+用户在排名题意/lt3/空QA证据讨论后仍明确第5题五项通过、N1/N2合法，按原话仅写A第5条9f2c68bf8dbeb66226607fc5e48a77b047c8eb7dadead335d5618aaa0aba4026；不把AI疑点替代用户判断。human-A-events/005.json及before-005保留依据和备份，其余A、B、packets核验未变。A5/81、B0/81，双人批准仍0、未训练。当前展示第6题c3559003c42cb9e23a4501ccd9813a4b61c4bc342b1060fecb9b5f58a04f9505：St Kilda与Melbourne分差；需如实展示跨行对比、空证据、数值串与阈值，不能以官方标签吻合代替过程审核。
+
+## 审核者A第4题已按明确判断记录（最新人工进度）
+
+用户第4题五检查全部通过，N1/N2均合法，已仅更新A第4条packet9bbdaaf07a7a963a1935ece27383bec796cdb2d0bfd28e4918fca630cd8b78c5。human-A-events/004.json和before-004保存原话/映射/备份，其余A、B、packets核验不变。A4/81、B0/81、双人批准0；未因模型提示存在疑点改写用户判断，也未批准训练。当前展示第5题9f2c68bf8dbeb66226607fc5e48a77b047c8eb7dadead335d5618aaa0aba4026：Costanera Center Torre1排名与3比较，原链筛lt3为空，需如实展示比较符、空证据及候选差异，等待用户判断。
+
+## 审核者A第3题记录完成（最新人工进度）
+
+用户第3题五检查通过、N1不确定、N2合法，已仅写A第3条packet00a1f0f036bbc7c587ac078373dc2fbbd9b3d1c15c746069a24c91065693daa0；五checks=true、N1 negative_invalid=null、N2=false，不把未知算错误负例。human-A-events/003.json保留原判断与映射，before-003保留旧A；其余A、B、packets核验不变。A3/81、B0/81、双人批准0，无训练/扩采。当前展示第4题9bbdaaf07a7a963a1935ece27383bec796cdb2d0bfd28e4918fca630cd8b78c5（Jeris Pendleton overall228），等待判断。
+
+## 审核者A第2题已按用户判断记录（最新人工进度）
+
+用户第2题五项全部通过、N1/N2均合法，已仅写reviewer-A.jsonl第2条packet75c7b159bfb996b3e65e74740ab1901963105587d095978e2823fdf755807695；human-A-events/002.json存逐项原话及结果，before-002保留旧A文件。其他A记录、B和packets均核验保持。A已审2/81、B0/81、双人批准0；两题均无已确认错误负候选，不绕过对比样本门槛。当前展示第3题packet00a1f0f036bbc7c587ac078373dc2fbbd9b3d1c15c746069a24c91065693daa0、Texas Wildcatters 2006–07季后赛，尚未录入判断。未启动训练/新GPU/扩采。
+
+## 审核者A第1题已按用户逐项判断真实记录（最新人工进度）
+
+用户明确以审核者A身份提交第1题：五检查全部通过，N1/N2均合法。已仅修改prefix100-human-review/reviewer-A.jsonl首条，reviewer_id=reviewer_A/type=human，五checks=true、两negative_invalid=false；绑定packet9676d78fdfe6bf374b2cb7801768b62e888b9a0dfd79cd3ed6e8c76a85c2f7e7及样本2-12261806-2.html.csv:1。human-A-events/001.json保存原话/映射/结果，reviewer-A.before-001.jsonl保存原模板。B和packets原件SHA保持，未代填B。A已审核1/81、B0/81，双人批准仍0；本题没有已确认错误负例，即使正链通过也不能按当前对比规则自动进入训练。历史report/integrity-check中的human批准0仍是当时快照，不覆盖旧凭证。接下来展示第2题75c7b159...（Stanthorpe最大人口9860），尚未记录该题判断。
+
+## 2026-12-04 完整100成功结束、归档/本地重放/预算与待审材料已完成（最新终态）
+
+原prefix100 worker492008/start1205566596已退出，成功terminal clause_collection_single_card_prefix100_replayed/exit0，unix1796356294.4492085；unix1796356676.0267863实核teacher100/QA100、两GPU空闲。禁止重启旧prefix1/20/100。用户即时继续后先暂停automation-2避免与本次验收重复；随后用户明确要求每半小时自动继续，现已将同一automation-2改为ACTIVE、MINUTELY interval30、目标thread01a23063-1ba9-7aa2-bd58-d4db1480e0b6。每轮先查运行/验收进程，只有空闲且前置齐全才接续，不绕过真人/隔离/预算，不另造重复任务。
+
+archive-prefix100已真实执行：212原件归档SHA a51b1a2170c7468dc29442778c635237c2d05603aa886e35e772b07285de33ae，服务器100P+100QA及前20的40记录SHA保持；下载后本地冻结388文件和212结果SHA、100P+100QA消息/执行/非时间账本及父链/源绑定独立重放全部通过，prefix100-frozen-independent-replay/report.json实际完成，未用后续工作区代替冻结库。0新生成/权重加载/训练。归档不覆盖旧1/20。
+
+全100 train：81 candidate_complete、19失败、63答案弱匹配、298调用、23修复、1输入超限(3605>3584)、0输出上限。失败13计划/6条件；详细终因5反馈依赖分块、4歧义数值、3唯一原文片段、2未解析条件、2缺列、1聚合命名、1JSON转义、1输入超限。28空证据/21弱命中，18非空或空的完成答案不匹配，不能硬拒绝所有空集或把答案命中当链批准。无同来源旧方法对照，不与独立Tab66比较，不是新确认/test准确率。
+
+已知输入256144/输出14909token，各有1题未知，不能当完整总量；模型时段和59046.91秒非在线e2e。prefix100-input-token-audit真实两原tokenizer8文件SHA通过，298请求中297已记输入计数和逐题账本一致、1超限调用未知输入不回填；保存重建input IDs hash，不冒充原IDs/输出生成IDs验证。两模型全程单GPU0、教师BF16 CPU卸载后QA分进程，未新增GPU。
+
+prefix100-human-review已生成81份完整域/见证待审包、100 coverage、先行条件trace/采集绑定、两空白独立真人模板和review-guide。81空白双审全被approve拒绝，388冻结文件SHA再次保持；0真人批准，机械变异负候选仍未判真错。prefix100-review-budgets实际用原3B tokenizer重放81包域、无损codec，B0—B4正链及QA各81预算内、81各有至少1可容纳负候选，机械潜在共同预算81/100；不构造human_approved记录、不证明语义门槛达成。完整dev/test普查仍未解除。正式训练/扩采/确认/test/默认切换均未执行，下一步须真人审核与隔离补证，不凭81机械完成自动训练。diagnostic、review、budget、token、local replay目录均在runs/clause-collection-server-ready-20261203。详docs/clause-first-collection-20261203.md。四集历史独立45/66/BLEU26.7498/Hi49不变，整体目标未达；新代码文档未推GitHub。
+
+## 2026-12-04 接续现场仍教师90/100；完整dev/test原始普查前置未解除（最新）
+
+最新unix1796349982.8774574实际核对原492008/start1205566596和teacher492009/start1205566602均存活、teacher/run、教师90/100、QA20/100，GPU0约32968MiB/64%，无terminal；相距上轮约9分钟，不能据同一落盘数判定卡死，进程仍运行。未重复启动、改提示或训练。原100成功终态前全量归档/分析仍不能执行。
+
+等待时检查完整dev/test原始隔离证据：本地official-training-raw.zip仅有tabfact/tokenized_data/train_examples.json（不是dev/test全量）；本地data目录不存在，服务器三个历史候选路径raw-tabfact/tokenized_data、data/raw/tabfact-official、data/raw/tabfact-full.tar.gz均不存在。只说明这些已查路径无原始证据，不声称全盘没有数据/证明无重叠。现有已知历史身份排除仍有效，但完整official dev/test普查前置未完成，正式训练不得因16待审包或候选弱命中而绕过。未下载新数据、未将dev/test题面/答案送入生成提示，无新GPU调用。
+
+## 2026-12-04 原100队列教师90/100；冻结/复用/单卡现场复核通过（最新）
+
+最新进度unix1796349432.6110964：原worker492008/start1205566596及teacher492009/start1205566602实际存活，teacher/run、教师90/100、QA20/100，无terminal。GPU0约32968MiB/78%，GPU1未使用。后续仍查同原PID/start，不能重启旧队列或把QA20当作全100回答完成。
+
+新增只读check-live-bindings.py实际执行于unix1796349505.7378776：378冻结源码、4冻结输入、100来源、原前20的40条复用记录SHA全部保持；子进程PID/start仍一致、/proc环境实际CUDA_VISIBLE_DEVICES=0。仅读取指定CUDA项，不输出其他环境/凭据，不读中途答案得分；0新生成/训练。凭证runs/clause-collection-server-ready-20261203/prefix100-live-bindings.json。
+
+archive-prefix100.py已上传远端独立路径，SHA本地远端一致4fc3c674fbcaab81827dc1162c15f4475c2d77f448968eb7bbbc4db73c8d97ce，但尚未执行，不能称完整100归档/重放已完成。仅待真实成功终态/原进程退出/租约释放才运行；之后下载SHA、本地100P+100QA+原20复用验证、真实token输入、全量错误/审核包，仍需两真人及完整隔离/预算门槛才能训练。当前human批准0，四集独立成绩及默认不变、目标未达，无新GPU队列/训练/推GitHub。
+
+## 2026-12-04 原100队列教师53/100，前20真实输入token复核完成（最新）
+
+最新unix1796329161.8923347实核原worker492008/start1205566596、teacher492009/start1205566602均身份一致存活，teacher/run，教师53/100、QA20/100，无prefix100-terminal。GPU0约32506MiB/87%，GPU1未使用，旧队列不重启、配置不改。完整100尚未结束，不能运行全量归档或宣称新合格率。
+
+新增本地audit-completed-inputs.py --prefix20/100：先核已完成归档/冻结源/来源绑定，教师和QA tokenizer各4文件SHA对原protocol.model_files，再用真实apply_chat_template重建每次实际消息，核对已有响应input_tokens及完整已知账本；未知项不回填，前后结果原件SHA保持。不加载LLM权重/不生成。前20真实59请求全部输入计数一致、未知0、预算超0，proof在runs/clause-collection-server-ready-20261203/prefix20-input-token-audit；对应请求/重建input IDs hash已保存。原后端未保存原input/output IDs，不能把重建hash称逐ID比对，也不能验证生成output IDs或据此补写输出成本。
+
+本入口已实际完成20，尚未对100执行；完整100后在原全量验收顺序中加入同口径token审计。不改旧归档/proof、不新增GPU或人工标签，human批准0、未训练。完整100归档和人工审核前置仍生效，目标未达、四集独立成绩与默认不变。docs/clause-first-collection-20261203.md追加此实际凭证，代码文档未推GitHub。
+
+## 完整100后处理入口已准备并通过前20 CPU验收（最新接续）
+
+最新unix1796313640.8125474原prefix100 worker492008/start1205566596及teacher492009/start1205566602仍实际存活、teacher/run，无terminal，teacher28/100、QA20/100；GPU0约33196MiB/75%，不使用GPU1，不重启或修改冻结推理包。不是完整100完成，不把本地后处理准备当实际全量结果。
+
+新增本地diagnose-completed.py和build-completed-review.py显式--prefix20/100及新--output，复用旧入口逻辑但保留原输出。已对验收前20真实运行：诊断counts/失败/costs逐项不变，5份包/覆盖/绑定/双审文件逐字一致，16空白双审全被approve拒绝。两个入口用--prefix100均在缺100独立重放证据时于输出创建前拒绝，真实负例日志与validation.json保存runs/clause-collection-server-ready-20261203/completed-entry-validation。0新生成/训练/人工标签，未改冻结GPU代码。
+
+接续顺序：原成功终态+进程退出+租约释放→archive-prefix100服务器真实重放/原40复用SHA→下载SHA→verify-completed-local --prefix100新输出（默认prefix100-frozen-independent-replay）→diagnose-completed全100→build-completed-review全100→两真人独立批准+完整隔离/真实token共同预算→满70/100才可训练。当前后100五步均未实际执行，不自动训练；正式dev确认/test不运行。详docs/clause-first-collection-20261203.md准备清单。历史四集及默认不变、整体未完成，代码文档未推GitHub。
+
+## 2026-12-03 完整100队列推进至24教师记录；16份人工待审包已真实生成（最新）
+
+最新unix1796311512.5949976实核原prefix100 worker492008/start1205566596及teacher492009/start1205566602仍存活、teacher/run，无terminal；teacher24/100、QA20/100，仅GPU0约32504MiB/67%，GPU1未使用。不是完整100终态，勿启动第二队列或更改冻结配置；继续用observe-prefix100.py核原PID/start。原前20结果及SHA不变。
+
+等待期间新增本地build-prefix20-review.py，从已SHA验收的388文件冻结库读取原20来源并重放，16 candidate_complete全部成功转为domain_supervision.make_packet，无预算/语义自动批准；4失败完整保留coverage共20。输出runs/clause-collection-server-ready-20261203/prefix20-human-review：packets16、collection-bindings16（条件阶段tracehash/先行条件绑定/原采集hash）、两独立空白reviewer模板及完整review-guide；每包均有待审负变异，不当作已证明错误负链。未按答案匹配筛包，条件仍未批准模型提案。integrity-check.json实际确认16空白双审全部被approve拒绝、388冻结文件SHA保持，0新模型调用/训练/真人批准。仅20前缀材料，不能当100完整70%门槛达成。
+
+本地verify-completed-local.py补完整100验收时原40条复用记录覆盖及SHA对旧20归档双向核验；archive-prefix100.py修正预算错误提示，仅验收工具未改运行源码。完整100归档/重放仍未执行，须等待成功终态。全回归不重复（冻结推理代码未变），此前991项978过13跳过仍原时点。整体目标/历史四集分数/默认不变，代码文档未推GitHub。
+
+## 2026-12-03 前20题完整归档重放完成，同一冻结100题已接续（最新）
+
+VPN本轮先断开（aTrustVNIC Disconnected/无10.*路由/两次SSH超时），用户「已连接」后已实测SSH恢复，不沿用阻塞状态。原prefix20 worker392752/start1203853777已退出，成功terminal clause_collection_single_card_prefix20_replayed/exit0，unix1796303819.5687246；teacher20/QA20齐全，禁止重启旧prefix1或prefix20。
+
+prefix20服务器重放及本地冻结源码独立重放均20P+20QA通过；388冻结原件与51结果原件SHA前后保持，归档be8a762f25649042aa622c36ef473584a9640f2bbdca9cf179e1774bcacd977a。本地verify-completed-local初版误把protocol文件SHA当canonical digest而停在协议检查，失败目录保留；已修正为原文件SHA，新prefix20-frozen-independent-replay实际完整通过，不跳过协议/绑定。未做本地逐token ID核验；没加载权重/新生成。
+
+前20训练题16 candidate_complete/4失败，14/20答案弱匹配、4修复、59调用；0输入超/输出上限，已知token输入53153/输出3269，模型时段和12075.17秒非在线e2e。失败3计划（1数值歧义128 (2 7 )、2反馈依赖分块）/1条件unresolved，5题空证据不自动判错。0真人批准、非新独立准确率，不与Tab66或旧协议不同来源对比归因。runs/clause-collection-server-ready-20261203/prefix20-diagnostic实际生成全20案例及报告，不按结果改提示。
+
+用户继续任务后接续同冻结100来源剩80题，不扩来源、不训练。唯一新prefix100 worker492008/start1205566596，teacher492009/start1205566602，启动unix1796309100.722981，最新unix1796309133.8928185两进程start实际存活、teacher/run，teacher20/100、qa20/100为已复用前20，尚无新终态/新持久记录；当时GPU0仅17MiB，仍模型SHA核验/加载前，不宣称已生成。原32B BF16 CPU卸载+原3B分进程仅GPU0，最多320次新生成，全100最多400（已59+剩至多320=379实际可达上界），每题全程共享一次修复，冻结源码/提示/模型/来源不变。prefix100-reuse-before.json绑定原40记录SHA，未来必须确认不变。
+
+后续直接observe-prefix100.py核原PID/start与prefix100-status/terminal；旧observe-prefix20/profile仅历史，不用于新队列。成功终态须clause_collection_single_card_prefix100_replayed/exit0。archive-prefix100.py已准备/语法通过但未执行，需成功/原进程退出/租约释放/100P+100QA重放/旧20不变才归档；verify-completed-local.py支持100但尚无100归档可验。完整100后机械、答案弱匹配、人工批准分别统计；真实共同语义合格<70%不训练/扩采。全回归仍991项978过13跳过，本轮未改冻结推理库。docs/clause-first-collection-20261203.md追加结果与接续。四集历史独立45/66/BLEU26.7498/Hi49及默认不变，整体目标未达，未推GitHub。
+
+## 2026-12-03 首题单卡真实完成并独立重放，固定前20题已接续（最新）
+
+首题旧worker384318/start1203709142已退出，profile-terminal为clause_collection_single_card_prefix1_replayed/exit0，unix1796291202.8453817。条件/计划/QA共3次真实调用、0修复，candidate_complete仅机械完成，人工批准0，不报单题准确率。9原件归档prefix1-completed.zip SHA2090be0fe557bb74947b9a1246497d3595ca26887d8932e04f8ab279e70aab1a；本地SHA和teacher/QA真实消息、执行、非时间指标、父链hash独立重放通过，prefix1-local-replay.json已实际完成；尚未本地逐token ID复核，不夸大验收。
+
+同一冻结100来源的前20题已启动接续：原目录/memory/tableqa/runs/clause-collection-profile-20261203，新worker392752/start1203853777、teacher392753/start1203853781，启动unix1796291972.5333133。最新unix1796292135.3824522两PID/start实际存活，teacher/run，teacher1/20、qa1/20（复用首题），无prefix20-terminal。GPU0约32508MiB/86%；GPU1的338443为其他进程，不使用或操作。两模型仍分进程串行、32B BF16 CPU卸载，来源/提示/预算未改；新19题最多76次生成，含已完成首题前20总上限80，非训练/扩采/默认切换。不能把100注册分母写成20题已完成，更不能把中途candidate完成当语义批准。
+
+后续先查prefix20-launch/status/terminal及上述原PID/start，不重启旧prefix1或新队列。runs/clause-collection-server-ready-20261203/observe-prefix20.py只读保存prefix20-observer.jsonl和latest观察；旧observe-profile.py绑定首题旧PID，不应用来判断新队列。首题两记录SHA仍为teacher2cb219ea1f3781676faf271f0d5b5a345b744994e55b2dae23daa9c7b582cdca / QA a7e2f65bd039b023579e9d37ba205ce9fc5643a196b10b7cc2a9ff396378f3a6。
+
+archive-prefix20.py已准备/语法通过但未执行，要求新成功终态、原进程退出、租约消失、20计划+20QA真实重放与预算/父链绑定后才归档；不覆盖首题归档。全回归仍991项978过13可选跳过，本轮未改冻结推理源码；不重复跑无变化全回归。新文档/代码未推GitHub，四集历史独立45/66/BLEU26.7498/Hi49不变，整体目标未达。
+
+## 2026-12-03 条件提案新入口完成独立预检，首题单卡BF16可行性已启动（最新）
+
+原42缺条件源审计：20不完整JSON围栏、4比较符、4引文、7旧断言能力/不确定、2输入超、2其他JSON、2数值、1参数；这42源80返回中40上限不完整/39完整JSON旧校验拒绝/1其他JSON，另2后端超。只机械归因，不当人工误拒，484原件SHA及100旧首请求保持。audit_clause_collection_sources.py与runs/clause-collection-source-audit-20261203保存原件定位。
+
+新增clause_collection.py独立原文条件提案→原四类计划→程序执行QA，纯train Wiki/Tab，先行片段不来自计划/参考；不再要求采集阶段生成可执行最终断言，但语义仍必须真人批准，不替换旧role严格协议或分数。完整JSON/唯一原文/不确定严格检查，不自动补全。collect/complete/replay支持教师批次结束后卸载、QA分进程单卡，共享一次修复/最多4调用，失败/未知成本保留；新run_clause_collection.py有freeze/preflight/teacher/qa/export，活跃阶段租约失败保留防并发，不自动清理/重启。正常candidate_complete不是语义合格/训练批准。
+
+新TabFact100/100表，seed clause-first-fresh-tabfact-train-20261203，samples bd53a258c84c73b155bfb193cbbd1fae48171979641c8f28d827019f5e4b2aec。原始132326身份注册/去重19417/未解析0，排题/表/结构/cell-bag后56990候选，身份hash选100，QA4096四重重叠0；未新证明完整official dev/test普查或预训练曝光。CPU真实两tokenizer：条件最大321、整表规划fixture3569、QA3564，100均输入内；整句片段/整表交接为研究者fixture，不是模型输出或充分证据。未来输出未知。
+
+服务器/memory/tableqa/runs/clause-collection-profile-20261203已实际通过388SHA、100官方来源/完整train固定hash重算、300输入IDs/消息本地远端一致、原两模型全部文件与原Tab3B cp256适配器SHA及11项新CPU测试，无跳过/CUDA0/0模型生成；原32B实际64层BF16未量化。冻包f7e28e63feccb2a4e21c4ddd3f0a1be1b6b3448b0686a59ee0094cf60ad2f080。local ready/root已绑定源码，请勿修改冻结版本。全回归991项978过13可选跳过；旧loss Torch补验仍以原冻结报告为准。
+
+唯一首题profile worker384318/start1203709142、teacher384319/start1203709147，启动unix1796290526.1821225，最新unix1796291029.1250076实际已完整加载32B17/17分片，原worker/teacher PID及start仍存活，GPU0 32938MiB，仍teacher/run、teacher/000与qa/000均未落盘、无terminal；生成次数/输出尚不能由持久记录确认，不记为0或完成。原32B前31层+embedding/head GPU0、33层CPU卸载，原BF16；教师进程退出后才QA。仅同冻结100前缀1题总上限4次生成，不自动继续99题、不训练。GPU1当前占用属另一个PID338443/GPU-96a0...，本profile不使用或操作它，不能再称GPU1空闲。本地server-ready保存CPUproof/launch、observer.jsonl与latest-observation.json；observe-profile.py只读检查原worker，可续用脚本，不复用旧exec会话。后续先查原PID/start及profile-status/profile-terminal，不重启、不改冻包。成功终态须clause_collection_single_card_prefix1_replayed/exit0，当前尚未出现。
+
+原CPU预检session87982已结束；profile为脱离SSHworker，观察结束不代表worker结束。human批准仍0，整体训练目标未达，旧52审核仍待签认；新可行性不与旧33弱命中/独立Tab66比较。详docs/clause-first-collection-20261203.md。新代码文档未推GitHub。
+
+
+## 2026-12-03 联合见证无损共享表示已完成真实CPU闭环，52条预算障碍解除（最新）
+
+新增domain_codec.py独立typed-domain-refs-v1，r/u/c/e共享表+s七类型引用；解码只收wire与源行数，不拿实际表值/操作/执行结果补缺失。保留行序、组数、组分区/重复、空集、源列/源格，坏索引/bool/越界/未知/未使用池拒绝。原full-v1默认不变。新domain_contrastive_sft_refs_v1.json显式启用，记录/训练/真实prepare+QA/机制路由及CPU验收都绑定线格式，混格式拒绝。B4共享token取使用步骤最大权重、引用槽仍逐步加权；对比mask仍只操作对象，不是原长目标CE数值等价。
+
+同旧52条train待审材料，全部无损往返及实际执行/evidence/QA消息不变；260组原v1提示/目标/掩码hash保持。规划fit36→52/52，最大目标1146→425；总目标25047→11534（约-53.95%），输入最大3287→3317；QA52都在预算内最大308/6，候选负链亦在预算。这是原100次中52条的全分支机械预算上界，不是语义合格率、模型新答案或准确率；QA回复为官方train标签控制fixture，0真实生成/LLM权重加载/正式训练。
+
+runs/domain-refs-study-20261203保存real-cpu-report、52源×3阶段真实token IDs绑定及v1基线。服务器独立CPU29项测试全部通过无跳过、CUDA可见0，含新格式Torch反向/原真实Trainer一步更新与完整批次等价；52对prepare+QA、156组本地/服务器实际token IDs/消息一致，260旧绑定再复核。源码包387文件SHA510b181c294e9a030b3c763c8cc2ef8e9543f9a28a15dcf1b27080670187c869；报告/tests.log已下载runs/domain-refs-cpu-20261203，zip及387原件/本地对应源码输入又SHA复核通过。只读CPU全部结束，无可继续旧session或新GPU队列。全回归980项967通过13可选跳过；其中6项Torch在服务器实际补跑，日志runs/domain-refs-full-tests-20261203.log。
+
+原100尝试按审核构建首失败42缺独立条件、6缺有效完整链、52待审；这是首失败分类，不证明只存在这些语义问题。真人批准仍0，52/100仍低70%；未扩采/训练/改分数/切默认。原审核包完整格式不变，人工仍审核完整语义见证，不因压缩另造标签。下一步修正独立条件采集/完整链产出并安排真人，仍需完整official dev/test隔离证明。详docs/domain-reference-codec-20261203.md。当前代码文档未推GitHub，原推送403尚未恢复，整体训练实验目标未完成。
+
+
+## 2026-12-03 新监督计划已实现独立核心闭环，正式训练尚缺标签与合格来源（最新）
+
+用户确认第三章优先、真实序列对比辅助损失、链与行域联合输出、自动预审后真人批准；CL-CoT待核实。新增domain_supervision/objective/training/pipeline/mechanisms独立模块、run_domain_supervision入口和domain_contrastive_sft_v1配置。原默认/旧TypedTrainer/第四章未改，不加RL或额外编码器，不增第五公开操作，不恢复摘要。
+
+已实现B0—B4审核包→目标→真实offset掩码→五组预算共同来源→单卡训练→仅原开发评估→CPU重放→全部epoch选点。loss为操作/域/见证/答案各自归一CE，另0.1*softplus(0.2+s_negative-s_positive)，只评分操作对象；B4保护步骤权重2。未知/空集、原始/聚合物理单位、顺序和精确源格分开；等价list/ranges接受。人工审核绑定正链/独立声明和逐条负例，未知/AI/重复审核身份不批准；所有组必须共同预算交集，不允许baseline暗留长题。首次100共同合格<70%不训练/扩采；真实反向曝光/负链计算和各部分token记录。新路由仅机械域状态/冲突/空证据，完整条件可解析性路由仍未集成，不按参考选路，不重置一次共享修复。
+
+最终本地全回归972项960过12可选跳过，runs/domain-sft-final-full-tests-20261203.log。Torch缺失的5项已在服务器CPU真实补跑：v3全部21新测试无跳过、CUDA可见0，包含Trainer一步更新/累积梯度等价、五组tiny模型优化及真实3B tokenizer输入IDs一致。v3源码380文件，zip a00d04cd5b931d4133cb3cc2a6f2749b428d864308611394b28b4bf3c4480509；原v1/v2也保留，v3报告/日志已下载。无LLM权重加载、真实生成或GPU训练。所有服务器CPU命令已结束，勿按旧session重启。
+
+已核484原归档原件、从官方训练zip重建既有Tab train100；新runs/domain-sft-real-review-20261203含52可审核包、48机械/声明失败、两份空白真人模板及review-guide.md，0人工批准/0正式训练。52条B0规划全在预算，联合B3规划仅36在预算、最长1146目标token；36是机械规划预算上界，QA/负链与语义未批准，不是合格轨迹/新准确率。不能以这批旧尝试直接凑70%。隔离继承旧已知注册19317身份并补当前200开发题，未新证明完整official dev/test普查。原training-data目录是0批准的失败快照，代码后续有改动，不能当最终冻结包；签认后须使用build --output新目录重新冻结，保留旧证据。
+
+正式3B单卡LoRA、三种子、独立确认与test未执行；GRPO关闭。当前无新GPU队列；不切默认，四集历史独立45/66/BLEU26.7498/Hi49不变。详docs/domain-contrastive-sft-20261203.md。上次Git本地51e9ec0推送403，尚无凭据恢复，本轮新代码文档未推GitHub。整体实施未完成，不把工程验收冒充数据/实验完成。
+
 
 ## 2026-12-03 范围保留候选CPU闭环完成；准备同步GitHub
 

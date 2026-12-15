@@ -1,0 +1,28 @@
+{
+  "method": "chapter3-domain-contrastive-sft-v1",
+  "model": "/memory/tableqa/models/Qwen2.5-3B-Instruct-aa8e7253",
+  "seed": 42,
+  "allowed_seeds": [42, 43, 44],
+  "groups": ["B0", "B1", "B2", "B3", "B4"],
+  "max_epochs": 3,
+  "lora_rank": 32,
+  "lora_alpha": 64,
+  "learning_rate": 0.0001,
+  "micro_batch": 1,
+  "gradient_accumulation_steps": 16,
+  "max_input_tokens": 3584,
+  "max_new_tokens": 512,
+  "contrastive_margin": 0.2,
+  "contrastive_weight": 0.1,
+  "target_supervised_tokens": null,
+  "pilot_attempts": 100,
+  "minimum_semantic_yield": 0.7,
+  "human_reviews_required": 2,
+  "metadata_policy": "warning-only",
+  "development_samples_hashes": {
+    "wikitq": "c59e636c4875dd6d0827cc006194ab78d53414e24da2174b9bcf6c064345c6b5",
+    "tabfact": "f0e5660593bfcd3c33d3db6147ca1e8668337121b6d0e56f17ee7dc3fdb557a6"
+  },
+  "model_summaries": false,
+  "rl_enabled": false
+}

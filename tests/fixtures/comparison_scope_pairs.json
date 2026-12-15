@@ -1,0 +1,8 @@
+[
+  {"name":"minimum speed","headers":["racer","speed","venue"],"target":"100","rivals":["110","90"],"order":"min","ties_count":true,"answers":[true,false]},
+  {"name":"maximum crowd","headers":["match","attendance","venue"],"target":"1500","rivals":["1400","1600"],"order":"max","ties_count":true,"answers":[true,false]},
+  {"name":"strict maximum and tie","headers":["player","points","league"],"target":"25","rivals":["24","25"],"order":"max","ties_count":false,"answers":[true,false]},
+  {"name":"shared minimum and loss","headers":["station","power","region"],"target":"3","rivals":["3","2"],"order":"min","ties_count":true,"answers":[true,false]},
+  {"name":"latest year","headers":["candidate","first elected","party"],"target":"1980","rivals":["1976","1984"],"order":"max","ties_count":true,"answers":[true,false]},
+  {"name":"negative value minimum","headers":["site","temperature","region"],"target":"-10","rivals":["-7","-13"],"order":"min","ties_count":true,"answers":[true,false]}
+]
