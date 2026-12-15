@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>FeTaQA · 原表事实复核</title>
+<style>
+:root{font:16px/1.6 system-ui,"Microsoft YaHei",sans-serif;color:#152d34;background:#f5f6f3;--teal:#006758;--rule:#ccd6d4}
+*{box-sizing:border-box}body{margin:0}main{max-width:1480px;margin:auto;padding:20px 3vw 30px}
+header,nav,footer,.line{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+header{padding-bottom:14px;border-bottom:2px solid #183b40}h1,h2,h3,p{margin:0}
+h1{font-size:1.24rem}h2{font:600 1.34rem/1.4 Georgia,serif;margin:8px 0 15px}h3{font-size:.95rem;color:var(--teal)}
+input,button,select,textarea{font:inherit;color:inherit;background:white;border:1px solid #9eafad;border-radius:6px;padding:6px 10px}
+button,summary{cursor:pointer}button:hover{border-color:var(--teal)}button:disabled{opacity:.4;cursor:default}
+button.main{background:var(--teal);border-color:var(--teal);color:white}
+#name{width:10em}#progress{accent-color:var(--teal);width:140px}
+details{margin:12px 0;color:#29484c;font-size:.9rem}details p{margin:6px 0;max-width:92ch}
+nav{margin:16px 0}#source{color:#476468;font-size:.88rem}
+#grid{max-height:43vh;overflow:auto;border:1px solid var(--rule);background:white;border-radius:8px}
+table{border-spacing:0;font-size:.88rem;min-width:100%;line-height:1.45}
+td,th{border-right:1px solid #dee5e4;border-bottom:1px solid #dee5e4;padding:7px 10px;text-align:left;min-width:76px;white-space:pre-wrap;overflow-wrap:anywhere}
+th{font-weight:600;background:#e0ebe7;position:sticky;top:0;z-index:2}tr>:first-child{position:sticky;left:0;min-width:50px;color:var(--teal);background:#eaf1ef;z-index:1}
+thead tr>:first-child{z-index:3}tbody tr:nth-child(even){background:#f6f8f7}tbody tr:hover{background:#fff1cc}
+#cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr));gap:14px;margin:16px 0}
+article{background:white;border:1px solid var(--rule);border-radius:10px;padding:16px}
+article p{font-size:1.03rem;min-height:3.2em;margin:6px 0 14px;overflow-wrap:anywhere}
+article label{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:.92rem;margin:6px 0}
+textarea{display:block;width:100%;margin-top:6px;resize:vertical}footer{font-size:.88rem}
+#status{color:#5e4831;font-size:.9rem}#jump{max-width:11rem}
+@media(max-width:660px){main{padding:12px}h2{font-size:1.12rem}#grid{max-height:37vh}label{flex-wrap:wrap}}
+</style>
+<main>
+<header>
+<h1>FeTaQA · 原表事实复核 <span id="who"></span></h1>
+<div class="line"><label>审核人代号 <input id="name" autocomplete="off"></label><span id="score"></span><progress id="progress"></progress></div>
+</header>
+<details open>
+<summary>审核方法与保存说明</summary>
+<p>只根据题目、标题和完整原表独立判断。核对每一句话中的实体、数值、单位、时间及它们的对应关系。允许同义改写。无法从表中判断时选“不确定”。</p>
+<p>分别检查每个回答的事实依据和作答完整性。备注写明行列或计算过程，并指出错误、遗漏或歧义。两种方法的文本完全相同时只展示一份。</p>
+<p>页面离线使用。请定期保存进度文件，换设备或重新打开时可载入同一题包的进度。完成后导出审核结果。请独立作答，勿交换记录。</p>
+</details>
+<nav>
+<div class="line"><button id="prev">上一题</button><select id="jump" aria-label="题目"></select><button id="next">下一题</button><button id="todo">下一道未完成</button></div>
+<div class="line"><button id="load">载入进度</button><input type="file" accept=".json" hidden id="file"><button id="save">保存进度</button><button id="export" class="main">导出审核结果</button></div>
+</nav>
+<p id="source"></p><h2 id="question"></h2>
+<div id="grid" tabindex="0" aria-label="原始表格"></div><div id="cards"></div>
+<footer><span id="status" role="status"></span><button id="advance" class="main">继续审核 →</button></footer>
+</main>
+<script type="application/json" id="packet">__REVIEW_DATA__</script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const {schema, reviewer, binding, items} = JSON.parse($("packet").textContent);
+const ids = items.flatMap(x => x.answers.map(a => a.id));
+const kinds = new Map([["","待判断"],["yes","通过"],["no","不通过"],["uncertain","不确定"]]);
+const fresh = () => ({supported:"",complete:"",note:""});
+let form = {schema, reviewer, binding, name:"", ratings:Object.fromEntries(ids.map(id => [id,fresh()]))};
+let current = 0;
+const key = "feta-review-" + binding;
+const say = text => $("status").textContent = text;
+function el(name, text) {
+  const node = document.createElement(name);
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+function done(item) {
+  return item.answers.every(a => {
+    const r = form.ratings[a.id];
+    return r.supported && r.complete && r.note.trim();
+  });
+}
+function update() {
+  const k = items.filter(done).length;
+  $("progress").value = k;
+  $("score").textContent = "已完成 " + k + " / " + items.length;
+  $("export").disabled = k !== items.length || !form.name.trim();
+  $("todo").disabled = k === items.length;
+  $("advance").disabled = k === items.length;
+  items.forEach((x,i) => $("jump").options[i].textContent = "第 " + (i+1) + " 题" + (done(x) ? " ✓" : ""));
+}
+function saveLocal() {
+  update();
+  try {
+    localStorage.setItem(key, JSON.stringify(form));
+    say("已在本浏览器暂存，请定期保存进度文件。");
+  } catch(e) { say("浏览器暂存不可用，请点击“保存进度”。"); }
+}
+function restore(data) {
+  if (!data || data.binding !== binding || data.schema !== schema || data.reviewer !== reviewer ||
+      typeof data.name !== "string" || Object.keys(data.ratings).length !== ids.length) throw Error();
+  const ratings = {};
+  for (const id of ids) {
+    const r = data.ratings[id];
+    if (!r || !kinds.has(r.supported) || !kinds.has(r.complete) || typeof r.note !== "string") throw Error();
+    ratings[id] = {supported:r.supported,complete:r.complete,note:r.note};
+  }
+  form = {schema, reviewer, binding, name:data.name, ratings};
+  $("name").value = form.name;
+}
+function show(index) {
+  if (index < 0 || index >= items.length) return;
+  current = index;
+  $("jump").value = String(index);
+  $("prev").disabled = !index;
+  $("next").disabled = index + 1 === items.length;
+  const x = items[index];
+  $("question").textContent = x.question;
+  $("source").textContent = (x.table_title || "无标题") + "  ·  " + x.table.rows.length + " 行 × " + x.table.headers.length + " 列";
+  const table = el("table"), head = table.createTHead().insertRow(), body = table.createTBody();
+  head.append(el("th","行号"));
+  x.table.headers.forEach((v,j) => head.append(el("th","c" + j + " · " + v)));
+  x.table.rows.forEach((row,i) => {
+    const tr = body.insertRow();
+    tr.append(el("td","r" + i));
+    row.forEach(v => tr.append(el("td",v)));
+  });
+  $("grid").replaceChildren(table);
+  $("grid").scrollTo(0,0);
+  $("cards").replaceChildren();
+  x.answers.forEach((answer,j) => {
+    const card = el("article"), r = form.ratings[answer.id];
+    card.append(el("h3","回答 " + (j+1)),el("p",answer.text));
+    for (const [field, prompt] of [["supported","每项事实都有原表依据吗？"],["complete","题目要求的各项都回答了吗？"]]) {
+      const label = el("label",prompt), select = el("select");
+      for (const [value, name] of kinds) select.add(new Option(name,value));
+      select.value = r[field];
+      select.onchange = () => { r[field] = select.value; saveLocal(); };
+      label.append(select);
+      card.append(label);
+    }
+    const note = el("textarea");
+    note.rows = 2;
+    note.placeholder = "写出行列、计算过程或缺失的证据";
+    note.setAttribute("aria-label","回答 " + (j+1) + " 的核对依据");
+    note.value = r.note;
+    note.oninput = () => { r.note = note.value; saveLocal(); };
+    card.append(note);
+    $("cards").append(card);
+  });
+  update();
+  window.scrollTo(0,0);
+}
+function nextIncomplete() {
+  for (let n=1; n<=items.length; n++) {
+    const i = (current+n)%items.length;
+    if (!done(items[i])) {show(i); return;}
+  }
+}
+function download(final) {
+  if (final && $("export").disabled) return;
+  const url = URL.createObjectURL(new Blob([JSON.stringify(form,null,2)],{type:"application/json"}));
+  const link = el("a");
+  link.href = url;
+  link.download = "FeTaQA-" + reviewer + (final ? "-review" : "-progress") + ".json";
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url),1500);
+}
+$("who").textContent = "· " + reviewer;
+$("progress").max = items.length;
+items.forEach((x,i) => $("jump").add(new Option(String(i+1),String(i))));
+$("name").oninput = () => { form.name = $("name").value; saveLocal(); };
+$("jump").onchange = () => show(Number($("jump").value));
+$("prev").onclick = () => show(current-1);
+$("next").onclick = () => show(current+1);
+$("todo").onclick = nextIncomplete;
+$("advance").onclick = nextIncomplete;
+$("save").onclick = () => download(false);
+$("export").onclick = () => download(true);
+$("load").onclick = () => $("file").click();
+$("file").onchange = async e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  try {
+    const obj = JSON.parse(await f.text());
+    if (!confirm("载入将替换当前进度，是否继续？")) return;
+    restore(obj); saveLocal(); show(Math.max(0, items.findIndex(x => !done(x))));
+  } catch(err) { say("题包或进度文件不匹配，原进度已保留。"); }
+  finally { e.target.value = ""; }
+};
+try {
+  const saved = localStorage.getItem(key);
+  if (saved) {restore(JSON.parse(saved));say("已载入本浏览器暂存的进度。");}
+} catch(e) {say("请使用进度文件保存和恢复审核。");}
+show(Math.max(0,items.findIndex(x => !done(x))));
+</script>
+</html>
