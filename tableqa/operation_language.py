@@ -13,8 +13,9 @@ FOUR_TYPES_V1 = "four-types-v1"
 FOUR_TYPES = "four-types-v2"
 FOUR_TYPES_ROW_IDS = "four-types-row-ids-v1"
 FOUR_TYPES_RELATIVE = "four-types-relative-rows-v1"
-ROW_PROTOCOLS = (FOUR_TYPES, FOUR_TYPES_ROW_IDS, FOUR_TYPES_RELATIVE)
-FOUR_PROTOCOLS = (FOUR_TYPES, FOUR_TYPES_V1, FOUR_TYPES_ROW_IDS, FOUR_TYPES_RELATIVE)
+FOUR_TYPES_NUMERIC = "four-types-numeric-view-v1"
+ROW_PROTOCOLS = (FOUR_TYPES, FOUR_TYPES_ROW_IDS, FOUR_TYPES_RELATIVE, FOUR_TYPES_NUMERIC)
+FOUR_PROTOCOLS = (FOUR_TYPES, FOUR_TYPES_V1, FOUR_TYPES_ROW_IDS, FOUR_TYPES_RELATIVE, FOUR_TYPES_NUMERIC)
 PROTOCOLS = (*FOUR_PROTOCOLS, ATOMIC)
 DELETE = "Delete_unrelated_column"
 GROUP = "Groupby_or_sortby_column"
@@ -99,6 +100,25 @@ offset must be a nonzero integer. Use only column, value and offset for this mod
 '''
 RELATIVE_ROW_SYSTEM = ROW_SYSTEM + '\n' + RELATIVE_ROW_SCHEMA
 
+# 独立数值格式协议；不把新参数加入旧v2、相邻或行ID协议。
+NUMERIC_VIEW_SCHEMA = '''Additional explicit numeric_view parameter for this protocol:
+Only sortby, numeric filter and extreme may carry numeric_view.
+{"op":"Groupby_or_sortby_column","mode":"sortby","column":"c1","type":"number","descending":true,"numeric_view":{"kind":"unit_suffix","unit":"km2"}}
+{"op":"Select_key_rows","mode":"extreme","column":"c1","which":"max","numeric_view":{"kind":"unit_suffix","unit":"km2"}}
+{"op":"Select_key_rows","mode":"filter","column":"c1","cmp":"is_number","type":"number","numeric_view":{"kind":"hash_rank"}}
+unit_suffix requires ONE complete numeric value, whitespace, and the exact declared unit.
+Units: m/km/cm/mm/m2/km2/m²/km²/kg/g/mg/s/ms/min/h/Hz/kHz/MHz/GHz.
+No conversion or missing-unit inference. Filter constants are bare numbers in the declared unit.
+hash_rank accepts only a complete # followed by a positive integer, not a name or footnote.
+Use type:number for sortby and filter; comparison is eq/ne/gt/ge/lt/le/in/not_in/is_number.
+All other numeric values retain the original strict parser. Never use text order as numeric order.
+Malformed cells fail the whole operation, except explicit is_number tests each cell.
+No silent invalid_number:skip for this view. Ranges, dates, scores and dual units remain unsupported.
+Original cell text and provenance are retained; format matching does not prove the right column or scope.
+No new operation names, hidden derive, generated descriptions or answers in the plan.
+'''
+NUMERIC_VIEW_SYSTEM = ROW_SYSTEM + '\n' + NUMERIC_VIEW_SCHEMA
+
 
 def validate_protocol(protocol):
     """拒绝未知版本，避免配置拼写错误悄悄退回另一套操作语言。"""
@@ -114,6 +134,10 @@ def lower_operation(operation, protocol=FOUR_TYPES_V1):
     """
     if not isinstance(operation, dict):
         raise ExecutionError("Operation must be an object")
+    if 'numeric_view' in operation and protocol == FOUR_TYPES_NUMERIC:
+        # 在数值视图模块中共享参数校验；不让不同入口接受不同的格式。
+        from .numeric_views import lower_numeric_operation
+        return lower_numeric_operation(operation)
     name, mode = operation.get("op"), operation.get("mode")
     base = {"op", "requires_feedback"}
     if "requires_feedback" in operation and type(operation["requires_feedback"]) is not bool:

@@ -1,0 +1,17 @@
+# 显式schema新训练100题有限验证执行记录
+
+目的为检查完整字段示例能否改善声明接口可用性；单臂新来源不能与旧不同批14%直接比较增益。保持原32B声明/规划及原TabFact 3B回答，3584输入/512输出、seed42、全题共享一次修复、最多4调用/题合400。不训练、不扩采、不运行dev/确认/test，不切默认。低于70%弱上界不扩大，达到仍需语义审核；误拒/放行不能由答案命中替代。
+
+新固定train100/99表，样本hash09b35a4b5e3f6a3070ee4bc256882207b90779cacc7a49cff079b3b7965fbba1；身份选题先于长度/结果，与保留QA4096四项重叠0。实际token预检300正常与1200修复消息完成，超限保留。完整回归923项916过7跳过。
+
+最终协议fe861ed52f009d339951fca2133e4ca9433eaccc78bbb77d270f74a2a6d4ff70；365payload包2b2f30d38224fbe6997a7f2d9f8aae793516c30e9e4d163777ae30727bbfc347。服务器实际核对全部payload、100官方重建/哈希选择、原两模型及适配器文件、300正常及1200修复消息token/解码和执行重放；不是未来真实路径无超限保证。
+
+唯一目录/memory/tableqa/runs/p0-explicit-schema-train-20261202，PID4121110/start1195323169，启动unix1796206666.75822。最新unix1796206735.559375原PID/start存活、loading_models/0/100、无terminal。不读中途分数，不因观察器结束或加载较慢重启。后续以execution/latest-observation.json为最新证据。
+
+终态要求explicit_scope_role_train100_replayed/exit0且原PID退出、100实际重放；再完整归档SHA和本地100官方来源重建/选择及真实token/解码/消息/执行独立验收。runs/verify-explicit-schema-train-local-20261202.py已准备和语法检查，local-replay-entry-ready.executed=false，不能将准备写成完成。报告需使用归档source的新collector终态，不套旧run_role_train_study的协议分派。
+
+当前无最终成绩/训练批准，完整P0—P3仍未完成。大表原长度任务14/100内存失败也未解决，不将CPU证据或负结果改写成论文完成。
+
+## 同来源提示成本分析（CPU，不改变运行配置）
+
+对已冻结的同100训练来源，用SHA核对后的原32B tokenizer计算旧独立范围声明提示与新显式schema提示：每题均新增233输入token，首声明超3584从1题变2题，其中1题新跨预算。该分析没有生成模型回答、使用参考或更换样本，也不修改当前GPU配置；只是输入成本，不证明准确率或延迟改善。逐题证据在execution/prompt-token-cost.json，失败仍全分母保留。

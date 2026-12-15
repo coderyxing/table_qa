@@ -9,7 +9,7 @@ import time
 import urllib.error
 from .core import ExecutionError, TableState, execute, run_plan, validate_plan
 from .data import section_context
-from .operation_language import ATOMIC, FOUR_TYPES, FOUR_TYPES_V1, FOUR_TYPES_ROW_IDS, FOUR_TYPES_RELATIVE, ROW_PROTOCOLS, FOUR_PROTOCOLS, SYSTEM as FOUR_SYSTEM, ROW_SYSTEM, ROW_ID_SYSTEM, RELATIVE_ROW_SYSTEM, encode_operations, decode_operations, validate_protocol, validate_task_operations
+from .operation_language import ATOMIC, FOUR_TYPES, FOUR_TYPES_V1, FOUR_TYPES_ROW_IDS, FOUR_TYPES_RELATIVE, FOUR_TYPES_NUMERIC, ROW_PROTOCOLS, FOUR_PROTOCOLS, SYSTEM as FOUR_SYSTEM, ROW_SYSTEM, ROW_ID_SYSTEM, RELATIVE_ROW_SYSTEM, NUMERIC_VIEW_SYSTEM, encode_operations, decode_operations, validate_protocol, validate_task_operations
 
 PROMPT_VERSION = "tableqa-v6"
 SYSTEM = '''You answer questions about tables by generating public executable operations.
@@ -58,7 +58,8 @@ def system_prompt(mode, typed_quantities=False, semantic_extract=False, tool_dem
     if mode not in {'A0','A1','B0','B1'}:
         if operation_protocol in FOUR_PROTOCOLS and (typed_quantities or semantic_extract or tool_demonstrations):
             raise ValueError('Four-type protocol does not expose standalone derive or legacy tool demonstrations')
-        result = (RELATIVE_ROW_SYSTEM if operation_protocol == FOUR_TYPES_RELATIVE else
+        result = (NUMERIC_VIEW_SYSTEM if operation_protocol == FOUR_TYPES_NUMERIC else
+                  RELATIVE_ROW_SYSTEM if operation_protocol == FOUR_TYPES_RELATIVE else
                   ROW_ID_SYSTEM if operation_protocol == FOUR_TYPES_ROW_IDS else
                   ROW_SYSTEM if operation_protocol == FOUR_TYPES else FOUR_SYSTEM if operation_protocol == FOUR_TYPES_V1 else SYSTEM)
         if typed_quantities:

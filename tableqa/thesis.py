@@ -12,7 +12,7 @@ from .data import digest, read_jsonl, table_fingerprint, write_jsonl
 from .longtable import INPUT_LIMIT, Protocol, complete_input_tokens, predict_longtable
 from .models import make_model
 from .operation_language import (FOUR_TYPES, FOUR_PROTOCOLS, PROTOCOLS, ROW_PROTOCOLS,
-    FOUR_TYPES_ROW_IDS, FOUR_TYPES_RELATIVE, ROW_ID_SCHEMA, RELATIVE_ROW_SCHEMA,
+    FOUR_TYPES_ROW_IDS, FOUR_TYPES_RELATIVE, FOUR_TYPES_NUMERIC, ROW_ID_SCHEMA, RELATIVE_ROW_SCHEMA, NUMERIC_VIEW_SCHEMA,
     OPERATION_SCHEMA as FOUR_SCHEMA, ROW_OPERATION_SCHEMA)
 
 
@@ -149,7 +149,8 @@ def declare3(args):
             'Do not use reference answers or invent a fifth operation type.\n' +
             (ROW_OPERATION_SCHEMA if args.operation_protocol in ROW_PROTOCOLS else FOUR_SCHEMA) +
             (ROW_ID_SCHEMA if args.operation_protocol == FOUR_TYPES_ROW_IDS else
-             RELATIVE_ROW_SCHEMA if args.operation_protocol == FOUR_TYPES_RELATIVE else '') +
+             RELATIVE_ROW_SCHEMA if args.operation_protocol == FOUR_TYPES_RELATIVE else
+             NUMERIC_VIEW_SCHEMA if args.operation_protocol == FOUR_TYPES_NUMERIC else '') +
             '\nFor THIS condition-declaration request, return conditions, row_domains and unresolved only; '
             'do not return a top-level operations plan. Never calculate final answer text in a declaration.'
         )

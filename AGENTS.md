@@ -1,5 +1,1026 @@
 # Table-understanding 项目指南
 
+## 2026-12-03 范围保留候选CPU闭环完成；准备同步GitHub
+
+新增tableqa/scope_evidence.py独立scope-evidence-preserving-plan-v1，沿用四类操作/原R2 QA/一次共享修复，只增加规划范围说明；真实逐步执行审计标记删空位置和排他题竞争值消失，不硬拒绝合法空集、不自动改计划。候选prepare/answer绑定方法配置/源表及真实审计，篡改拒绝；不接默认或第四章。新增5测试与原相关9测试共14通过；未做新GPU/训练/分数，候选提示尚无真实有效性证据。用户要求全代码推GitHub，正在全回归及提交检查；不把准备写成已推送。
+
+
+## 2026-12-03 单卡规模对照864原件归档、400本地独立重放与差异诊断完成（最新）
+
+已实际服务器归档/本地下载SHA fc1accf41a54926797e623ab85397bd426b790da91611db05e1599304be23d30，22581236字节/864原件；不含模型权重，绑定实际候选权重SHA和训练元数据，含冻结383payload、全部case/predictions、两实际tokenizer和官方tagged。原resume306444已成功结束，不重启。新archive-completed.py已实际执行；verify-local初版读QA成本层级错误停止，旧日志/部分产物保留；verify-local-v2.py读取metrics.qa后真实完成400回答/各自tokenizer输入长度/消息/执行/非时间账本/官方得分和原表配对CI一致，864原件前后SHA保持。未存生成输出IDs，不能称逐ID验证；0新生成/训练/本地权重加载。
+
+local-independent-replay-v2/report.json及paired-cases实际生成。Wiki共同对54/共同错41/7B改对2改错3；Tab共同对73/共同错17/改对6改错4，十个改分均0→1。共同错准备14+4、空证据6+4、非空待语义审21+9。准备成功后空证据Wiki9（3B/7B命中3/2），Tab24（命中19/20），命中非链批准，也不能硬拒绝全部合法空集。nt-13637原表Herbie38.79/Lionel29.14均符合题面，官方单参考仍保留得分，勿把此例标成确定推理错。Pedro连续1966/1963交集空仍7B命中，only-France筛掉其他国反例，支持继续输入域/并列范围验收，不是新自动训练许可。
+
+两规模QA次数Wiki各86、Tab各96，0QA修复；token输入/输出Wiki各21631/651、Tab各24798/576。没有规范预热/e2e重复，不宣称后台时间构成加速比。结果仍57/56与77/79，均CI跨0，不切默认。详docs/qa-7b-matched-results-20261203.md。后续只用单卡；当前无新GPU队列，完整P0—P3尚未完成、未推GitHub。
+
+
+## 2026-12-03 单卡7B两集队列已成功完成（最新终态）
+
+resume队列306444/start1202363479已成功终态matched_qa_scale_two_datasets_replayed/exit0，unix1796280829.868939；不得重启原299851或resume队列。两卡当前实核各14MiB/0%，无训练占用；本轮所有模型仅GPU0串行。
+
+本次同源原开发各100题：Wiki retained3B57%、7B56%，差-1pp，原表配对95%CI[-5,+3]pp；Tab retained3B77%、7B79%，差+2pp，CI[-4,+8]pp。各组报告200回答重放，共400；两组均训练1epoch32/256步验收通过。Tab7B权重ed6fdf9e1451bcf7f176f752484a2e8cc794be8e177c6c5afa250eb0c719a374。区间跨0，不能宣称可靠提分，不自动切默认。不是独立确认/正式test，不与历史独立45/66拼接。
+
+已下载completed-reports/wikitq.json、tabfact.json、terminal.json并核对成功与200重放；尚未完整下载全部逐题原件/做本地独立重放，不将报告下载冒充完整跨机验收。下一步先完整归档与逐题差异诊断，不重复训练。完整目标未达，后续实验遵守单卡约束。
+
+
+## 2026-12-03 用户要求所有实验单卡；Wiki7B训练完成、评分环境待接续（最新）
+
+用户明确实验只用单卡，不双卡。后续训练和评测须限制单张物理GPU，串行运行；旧32B balanced配置不能不经显存评估直接用于新实验。当前7B原队列始终CUDA_VISIBLE_DEVICES=0，并非双卡。原299851已失败终态wikitq/evaluate exit1；Wiki训练已32步/epoch1验收通过，权重1156949fc995ffa08ecaecba384f90f58c745becdff1cbf6ed7140e5343976be。原3B100题QA已保存，官方评分子进程因PYTHONPATH缺少冻结库而ModuleNotFoundError停止；无新分数。准备独立resume-single-gpu入口只补PYTHONPATH，复用既有3B响应，接续Wiki评测后Tab训练/评测，不重复Wiki训练、不改冻结payload或旧失败凭证。已启动单卡接续PID306444/start1202363479；恢复状态查新resume-single-gpu-status/terminal，不再以原queue running判断。
+
+
+## 2026-12-03 7B同源规模对照已实际启动（最新）
+
+唯一队列/memory/tableqa/runs/qa-7b-matched-scope-20261203，PID299851/start1202292659；实际子进程299852/start1202292663已完成7B四分片加载；最新unix1796276614.22674原队列/start持续存活，Wiki训练14/32，无terminal。较早GPU0 27492MiB/100%，GPU1空闲。latest-observation.json及observer.jsonl保存真实只读记录，观察脚本已结束，不是训练队列结束。未出现terminal；后续先核对原PID/start/queue/terminal，不重复启动。训练后依次Wiki配对QA、Tab训练256步和配对QA，保留原3B，不调用32B新生成、不运行确认/test，不自动采用。
+
+新入口scripts/run_matched_qa_scale.py，服务器payload-v2冻结383文件，zip b4a4fae7ff0d628c76ce2dcf1c9ebe2387b052e11828112f3ad5046b6f424663。旧payload第一次预检因本轮新入口误将组合适配器摘要当权重单文件摘要失败，未训练；已保留旧包/失败日志，修正为配置+权重组合摘要，新两项身份/篡改测试通过。v2服务器真实3B/7B训练编码/掩码与本地预算逐条完全相同，Wiki512/32步与Tab4096/256步均固定1epoch。7B官方11文件全SHA已实际通过，不是下载或预检待完成。
+
+原开发各100题/既有R2教师准备已验证原题hash、协议绑定、原报告验证hash后复制；3B使用retained Wiki cp32/Tab cp256重新QA，不偷换Tab另一路cp512。服务器preflight与launch凭证已下载。无新准确率；四集历史独立45/66/BLEU26.7498/Hi49仍不变。Fe已有7B独立对照不改善，本轮不重复。完整P0—P3未完成，未推GitHub。
+
+
+## 2026-12-03 第四章500批量CPU归档/本地验收完成；7B同源token预检中（最新）
+
+原110392已成功终态500/1400/exit0，禁止重启。归档fa61bb773631372535ffd5add8b85e050807afea4c54ea57722b79700d43b71d/4663021字节、511payload已下载SHA一致。新本地verifier已实际核对500源组/1400真实token响应/事件账本、两tokenizer、冻结4输入/356旧库及原件前后SHA，fixture状态500ok。archive-entry-ready/local-verifier-entry-ready现executed=true；execution/local-verification.json保存。无本地Parquet/SQL再执行或官方语义准确率/训练批准。
+
+7B预检先发现旧本地Transformers未读导出目录chat_template.jinja（模板None），已按该保存文件显式加载后重试，不自写新提示。session95322已正常结束，Wiki512/Tab4096两规模逐条编码/损失掩码及预算完全相同，输入最大3472/3569，目标最大96/7（具体以local-tokenizer-preflight.json为准）；训练尚未启动。勿重复运行/覆盖原结果。服务器原始7B文件身份仍须全核验，训练尚未启动。完整P0—P3未达，未推GitHub。
+
+
+## 2026-12-03 用户同意新增32B+7B对照；已核对历史与同源训练输入（最新）
+
+用户“可以”确认保留32B+3B并新增32B+7B规模对照。已查FeTaQA原7B对照及独立确认3B BLEU26.7498/7B26.3698，不重跑或声称升级必提分。服务器实际7B目录存在，两A40各14MiB空闲；尚未再次全文件校验/加载/训练。
+
+实际读取保留Wiki checkpoint32/Tab checkpoint256 trainer_state均epoch1，32/256步（不能误用另一个Tab直接QA选择cp512替换当前retained）。已生成qa-7b-matched-scope-20261203：Wiki512、Tab4096原训练来源与记录逻辑hash/配置hash校验通过并复制，7B候选固定1epoch/同曝光32、256步，原3B不改，固定教师准备不新调32B。scope.json及baseline-checkpoint-state.jsonl保存。尚需实际7B文件/tokenizer编码/3584+512预算、固定原开发准备和baseline身份、冻结/服务器预检，当前training_started=false。
+
+原CPU110392实核已成功结束500/1400/exit0，终态chapter4_collection_batch_fixture_replayed，unix1796246249.940441；尚未本轮归档验收，禁止重启。整体P0—P3未完成，未推GitHub。
+
+
+## 2026-12-03 原CPU80/500存活，五项改进机制与缺口已盘点（最新）
+
+实际unix1796242832.3718894原110392/start1198809832存活80/500、224受控请求、无terminal，不重启/改包。已核对条件role现有in/连续eq负例及Total明细输入域回归，不再编重复镜像测试；独立胜负分量链已有机制但不能当角色主管线统一集成。priority-mechanism-evidence-20261203.md逐项标明执行能力/真实声明/跨范围/人工证据缺口，不把CPU机制冒充提分或正式矩阵。
+
+本轮0新测试/模型/训练/分数，后续继续原批量终态验收；完整P0—P3未达，未推GitHub。
+
+
+## 2026-12-03 原CPU79/500持续存活（最新）
+
+实际unix1796242786.832945原110392/start1198809832存活79/500、221受控请求、无terminal；4轮76→77→78→79，未改包/跳题/重启。execution快照及observer保存真实记录。观察session8235正常到期，勿write_stdin；到期不等于原CPU终态，后续查原PID/start。人工审核安排仍无答复，缺失标签不伪造；完整P0—P3未达，无新真实生成/训练/默认变化。
+
+
+## 2026-12-03 原CPU75/500存活，审核安排仍待答复（最新）
+
+实际unix1796242576.7511227原110392/start1198809832存活75/500、210受控请求、无terminal，4轮72→73→74→75。不重启/改包/跳题，execution快照和observer记录保持。观察session6788已按上限正常结束，勿write_stdin，不代表原任务终止；后续查原PID/start/progress/terminal。
+
+真人审核安排尚无答复，不把沉默当批准或标签，独立CPU验收继续。整体目标未达，无新真实生成/训练/默认变化/推GitHub。
+
+
+## 2026-12-03 原CPU70/500存活，P0真人审核交付口径准备/询问安排（最新）
+
+实测unix1796242362.5736682原110392/start1198809832存活70/500、196受控请求、无terminal，不重启。已核对显式v2审核包98首声明/57首计划及两份null模板、2无声明/43无计划覆盖；文档p0-human-review-handoff-20261203.md明确独立human匿名签认/真假合法/机械与规则拒绝区分/未知不剔除/分歧裁决。不生成标签或训练批准。
+
+已async询问用户是否可安排两位真人，属于缺失人工安排信息，不是GPU权限或暂停目标；尚无答复，独立CPU继续。不得把AI、模板或包生成当人工完成，P0正式5%门槛/Fe事实审核仍缺。完整P0—P3未达，无新GPU/训练/分数，未推GitHub。
+
+
+## 2026-12-03 原CPU70/500持续存活（最新）
+
+实测unix1796242317.1119227原110392/start1198809832存活70/500、196受控请求、无terminal；本轮4次65→67→68→70，未改运行包/重启/跳题。execution快照及observer已更新。观察session38844按上限正常结束勿write_stdin，不等于原任务终态；后续只查原PID/start/progress/terminal。尚无真实教师采集/训练/新成绩，完整P0—P3未达。
+
+
+## 2026-12-03 原CPU63/500存活，完整P0—P3验收台账已对齐（最新）
+
+实际unix1796242113.219669原110392/start1198809832存活63/500、176受控请求、无terminal，不重启/改包。已更新p0-priority-tracker-20261201.md与experiment-requirements-inventory-20261201.md的2026-12-03节：P0各独立训练14/28/33不配对比较且均不采用；完整长度已验收/collector CPU未终态，A/D/L正式矩阵/三种子/人工误拒和Fe事实审核/效率/正式test均仍缺。
+
+新增docs/p0-explicit-schema-v2-train-results-20261203.md，绑定已完成484原件/100独立重放及33弱上界不扩采决策，不据机读格式错误静默改分。当前仅台账证据对齐，无新GPU/训练/分数，完整目标未达，未推GitHub。所有本轮工具会话结束，后续查原CPU身份。
+
+
+## 2026-12-03 原批量CPU持续推进61/500（最新）
+
+实际unix1796242050.6641076原110392/start1198809832存活61/500、170受控请求、无terminal；4轮57→58→60→61，原身份一致。未改冻结/跳题/重启，execution快照observer保持真实记录。观察session47712按4轮上限正常结束，勿write_stdin；结束不是原CPU终态。下轮检查原PID/start/progress/terminal，完整500结束再归档验收。0真实模型/训练/新分数，完整P0—P3未达。
+
+
+## 2026-12-03 原批量CPU4轮持续推进至55/500（最新）
+
+原110392/start1198809832实际unix1796241859.5127704存活55/500、154受控请求、无terminal。4轮实测47→51→54→55，原身份一致，不重启/改包/读官方分数。execution快照及observer保存。只读观察session62703已按上限正常结束，勿write_stdin；观察器结束不是原CPU停止。下一轮查原PID/start/batch/progress/terminal，真500终态及原PID退出后再归档。本轮0模型/训练/默认变化，完整目标未达。
+
+
+## 2026-12-03 原批量CPU42/500存活，本地500归档token验收入口准备（最新）
+
+实际unix1796241649.668591原110392/start1198809832存活42/500、117替身请求、无terminal，不重启/改冻结。新增verify_chapter4_collection_cpu_archive.py，终态下载后核对ZIP SHA/清单与解包原件、冻结4payload/356库与tokenizer、500身份/协议/fixture标记、实际token/解码及调用账本；明确local_parquet_or_sql_replay=false，无官方语义/训练批准。
+
+仅语法检查/准备，execution/local-verifier-entry-ready.executed=false，当前没有归档/本地500验收结果；不能把脚本准备或旧审计当完成。新工具不改运行中的包，整体P0—P3仍未达，0新GPU/训练/分数，未推GitHub。
+
+
+## 2026-12-03 批量collector CPU36/500存活，全回归944项通过（最新）
+
+实际unix1796241569.7182553原110392/start1198809832存活36/500、100替身请求、无terminal，不重启/改冻结。完整回归session3472已正常结束，944项937过7可选跳过，日志runs/chapter4-collector-full-tests-20261203.log；勿write_stdin旧句柄。
+
+新增archive-chapter4-collector-cpu-batch-20261203.py仅准备/语法检查，execution/archive-entry-ready.executed=false；要求原成功终态/原PID退出、500唯一源组记录与注册逐条一致、fixture_only/0模型/调用账本、冻结4输入SHA保持才导出。统计失败不抹除、不把CPU计数当问答准确率，不接受旧1200任务终态。尚未上传或执行归档。完整P0—P3未达，无新GPU/训练/成绩，未推GitHub。
+
+
+## 2026-12-03 第四章真实原表500受控任务CPU验收已启动（最新）
+
+独立目录/memory/tableqa/runs/chapter4-collector-cpu-batch-20261203，PID110392/start1198809832，启动unix1796241533.1181338；实际unix1796241534.5688372原PID/start存活、尚无progress/terminal。包1081eff984edd9a659e2275d30731a1072b39ea862b2c2367be825a962473bc2，4payload/13283字节已服务器SHA核验。部署实查MemAvailable>=192GiB/旧长度失败进程退出/前序CPU成功，96GiB硬限/单线程/nice10/禁用CUDA，不加载模型。
+
+原共同DataBench train100/44表/500受控任务，通过新collect_batch逐题采集/token/原表fp/执行重放；固定count与真实题意无关，fixture_only/0模型/0评分/0训练，不入监督。绑定旧356库manifest/原80表报告与每表SHA，两实际tokenizer；尚无本候选终态/全覆盖归档，不能借旧1200或小表500测试宣称完成。
+
+execution保存deployment/latest-observation，capture脚本绑定原PID/start；所有本轮工具会话结束，后续只查原PID/start和batch/progress/terminal，不重启或覆盖。第三章原v2已完成33弱命中不采用勿重启；完整P0—P3未达，未训练/推GitHub。
+
+
+## 2026-12-03 第四章真实原表批量collector CPU入口准备（最新，未启动）
+
+新增scripts/preflight_chapter4_collection_batch.py，绑定旧first-request356payload manifest/原80表report SHA/固定100来源，加载新collection模块、两实际tokenizer、逐表核Parquet SHA。计划通过collect_batch跑真实原表500受控count/view/read并各自重放，明确fixture_only/0真实模型/0评分/0训练，96GiB低优先级单线程部署仍待准备。collection批量输出新增fixture_only标记，避免受控记录混入教师监督。小表batch/单题8测试再次通过，脚本语法通过；尚无本入口服务器包/运行或100真实原表验收结果，不能借旧1200审计冒充新collector已通过。
+
+原第三章v2已成功终态/本地100验收/33弱命中不采用，禁止重启旧21446。当前无新GPU/训练，完整P0—P3仍缺；下一步独立CPU冻结包/资源门槛/实际执行，再决定真实教师采集，未推GitHub。
+
+
+## 2026-12-03 恢复核验原v2成功终态，归档完成/本地独立重放中（最新）
+
+恢复后首SSH255失败，直接hostname复核成功，再查同原21446/start1197101821确认已退出/100题。终态explicit_scope_v2_role_train100_replayed/exit0 unix1796232450.5888534，最新实核unix1796241266.8449068。未重启/重复提交。CIM网络适配器查询失败，不据此断言VPN断开。
+
+484payload归档1af0d31bfa326b9eebb8b3f61d9bd03730ce7155d84b7eb6aa118c646fd0d94f/27274755字节已下载并SHA一致；archive下载session82734正常结束勿write_stdin。verify-explicit-schema-v2-train-local已启动，本地重放session83351已正常结束，勿write_stdin：100官方重建/身份选择/实际token解码消息执行全部复现，484原件SHA保持。275尝试273返回/2超限，管线36/弱命中33，不达70%上界，不扩大/训练/切默认，不在同100继续叠GPU提示。新报告和审核包已实际依归档冻结库生成；合法人工分母仍缺，不能跨不同来源与旧28作配对增益。
+
+上轮第四章collect_batch已实现完整500任务/源hash/组别/调用修复cap检查、原表fp核对、逐题collect/token/replay、失败保留/禁止覆盖；新增500合成任务测试正常完成1400替身请求且拒绝缺任务/重复运行，与单题合8项通过。尚无官方100原表批量实际CPU或真实教师采集，不能冒充训练批准。原GPU终态不等于新队列授权立即启动，仍需第四章冻结/服务器预检。完整P0—P3未达，未训练/推GitHub。
+
+
+## 2026-12-02 原GPU3/100；第四章collector真实token12场景CPU验收通过（最新）
+
+原21446/start1197101821实际unix1796224914.3015604存活3/100、无terminal，不重启/改冻结。chapter4_collection新增diverged显式标记，防失败路径吞掉重放消息差异；verify_tokens核对真实teacher输入IDs/输出IDs/count/decode、student输入预算和已返回输出512上限，未知失败成本不补零。
+
+9项collector/full_stages相关测试实际通过，包含token篡改/缺IDs拒绝。另用SHA认证两真实tokenizer在独立合成2行表跑12受控路径collect/replay/token核验，38实际请求通过；records/report保存runs/chapter4-collector-token-cpu-20261202。fixture_only/0 real_model_calls/0训练批准，不是官方100来源或自然模型行为，不编入监督。初始化曾提示默认HF缓存不可写但本地tokenizer校验和流程完成，后续显式用workspace HF_HOME。
+
+仍需原共同train100/原表/500任务的批量入口CPU与冻结/服务器验收后才能真实采集，不把12合成场景当完成。完整目标未达，未训练/推GitHub。
+
+
+## 2026-12-02 原GPU2/100；第四章采集器阶段/预算8项验收通过（最新）
+
+原21446/start1197101821实际unix1796224779.2448225存活2/100、无terminal；不重启/改冻结。chapter4_collection及full_stages共8测试通过：12受控路径重放、L4/no_repair_training同消息及修复权、上下文后端失败/前置超限保留、共享修复不重置、train绑定/validation/test拒绝。初测把L2误当可修复导致断言失败，已依据实际L4路径修正测试，不改执行器或历史分数。
+
+实际协议只有L4修复cap1，L2/L3为0；新registration-v2.json逐任务明确repair_cap，移除旧泛化shared_repairs字段，旧registration.json保留。文档追加澄清，不把主组说成同修复权；L4三消融线上权限仍一致。尚未做真实token/批量collector冻结/服务器核验或500任务采集，0新GPU/训练/成绩，完整目标未达，未推GitHub。
+
+
+## 2026-12-02 原v2 GPU1/100；第四章逐题采集/重放CPU入口实现（最新）
+
+实际unix1796224669.7034895原21446/start1197101821存活role_train/1/100、无terminal，不重启/改冻结。新增tableqa/chapter4_collection.py独立collect/replay，绑定DataBench train身份/公共表问题/Protocol，记录实际backend请求响应与已知异常；执行器未捕获异常保留记录，重放比较全部非时间预测与调用预算，拒绝消息/组别篡改。reference不入绑定或模型提示，不自动训练批准。
+
+2新增CPU测试实际通过：真实小表计数/重放/参考隔离/消息与协议篡改拒绝，SQLite超大整数未捕获异常保留且重放。随后补binding也显式要求train，尚需扩展各阶段/错误预算与真实token验证、完整批量入口/冻结/服务器预检，不等于已执行500教师任务。新模块未接默认或运行中的P0冻结库，0新GPU/训练/成绩；完整目标未达，未推GitHub。
+
+
+## 2026-12-02 原v2加载中；第四章共同教师采集登记完成（最新）
+
+实际unix1796224542.6918888原21446/start1197101821存活loading_models/0/100，无terminal；不重启/改冻结。已从验收长度/来源生成chapter4-common-teacher-registration-20261202/registration.json：5组各100，共500任务/最大2100生成，逐题身份和完整长度绑定，不换题。L0官方监督、L1原底座，no_repair_training保持L4线上协议仅移除反馈监督/另训；主组3/3/5/5/5调用上限分列成本。公开3B不加载Tab适配器用于本章。
+
+只完成登记，尚无实际采集/新GPU/训练；先等P0终态/GPU空闲及新的源码预算冻结/服务器预检/共同语义交集。文档chapter4-common-teacher-registration-20261202.md。完整目标未达，未推GitHub。
+
+
+## 2026-12-02 v2服务器实际预检通过，新唯一GPU train100启动（最新）
+
+session73900已exit0勿write_stdin。原服务器实际核对372payload、100官方重建/身份哈希选择、两原模型/QA适配器文件、300正常消息与300修复记录/1200消息实际IDs及解码/执行重放；新生成0，真实未来计划/QA预算仍未知。execution下载server-preflight/deployment-verification，本地372payload SHA再次保持。
+
+唯一新目录/memory/tableqa/runs/p0-explicit-schema-v2-train-20261202，PID21446/start1197101821，启动unix1796224453.2835226；实际unix1796224454.372771同PID/start存活loading_models/0/100、无terminal。最终protocol062bf59ba6390db8eecadae83163d8cccebf5cce64a0d2a6d2f3ceed1e9fd298，原32B+Tab3B、新train100/100表、全题1共享修复/4调用、合400。只提交一次start，禁止重启/改冻结/换题/读中途分数。capture-explicit-schema-v2-train-20261202.py绑定原PID/start；所有本轮工具会话正常结束。
+
+终态须explicit_scope_v2_role_train100_replayed/exit0及100实际重放，原PID退出后归档/本地独立验收才报分数。低70%弱上界不扩大，不自动训练或默认切换、不在同100继续叠GPU提示。旧28%不同来源不配对比较。当前0训练/扩采/dev确认test/新成绩，P0—P3未达，未推GitHub。
+
+
+## 2026-12-02 原v2服务器CPU预检真实存活，终态工具准备（最新）
+
+session73900仍运行未返回，实际SSH pgrep确认PID19871正在执行新独立collector preflight同一目录，日志尚空；不代表失败，不重复deploy/start。下一轮先write_stdin73900或核验同原预检进程，服务器proof未产生前不生成模型。
+
+已准备verify-explicit-schema-v2-train-local-20261202.py，绑定新execution及归档新collector，语法通过；local-replay-entry-ready.executed=false。另准备report_explicit_scope_train_study_v2.py/build_explicit_scope_review_packet_v2.py仅新终态分派，尚未对本轮结果执行。它们不改变已部署冻结库，不把工具准备当模型或语义验收。当前0新GPU/训练/分数，完整P0—P3未完成，未推GitHub。
+
+
+## 2026-12-02 v2最终包封装，服务器CPU预检已提交（最新）
+
+ready追加registration/launch后最终protocol062bf59ba6390db8eecadae83163d8cccebf5cce64a0d2a6d2f3ceed1e9fd298（初始1f7b仅历史bootstrap）；372payload/361源码，zip80c2ec10d482daa7904ef46488b8df348223f9776011eccbab7be302c14cfc44/25413128字节。本地最终bootstrap实际通过，预算100题/400生成/共享修复/原32B+3B，失败全分母、无自动训练与默认切换；低门槛失败不扩大、不在同100继续叠GPU提示。
+
+独立manager及launch绑定新collector与explicit_scope_v2_role_train100_replayed终态。部署+仅CPU preflight已提交session73900，尚无返回；下轮先write_stdin73900，不重复deploy或调用start。服务器新目录/memory/tableqa/runs/p0-explicit-schema-v2-train-20261202；旧v1成功终态为前置门槛，旧结果保持。没有新GPU生成/训练/成绩，完整P0—P3仍未完成，未推GitHub。
+
+
+## 2026-12-02 v2真实预算预检完成、独立collector冻结通过，全回归进行中（最新）
+
+session23624已正常结束勿write_stdin。新100正常/300消息及300修复/1200消息CPU真实重放完成：声明/计划/QA最大3948/3342/3592，超3584为2/0/1；修复最大3989/3375/3624，超3/0/1，均保留。替身未强制输入预算且非语义合格题解，real_plan_qa_and_repair_budget_verified=false，不冒充未来路径全可用。
+
+新增独立run_explicit_scope_train_study_v2.py；ready已实际freeze和bootstrap通过，361源码，初始protocol1f7b1c838de236b861dde4139acfad27163f7d6ff9a87b9f4e24d1883bb59eae，终态explicit_scope_v2_role_train100_replayed，100题/400尝试。execution/initial-local-bootstrap.json保存；尚未加注册/launch/部署包，后续最终hash可能改变但必须明确，不冒充已服务器验收。
+
+全回归session31795已正常结束：936项929通过7可选跳过，日志p0-explicit-schema-v2-full-tests-20261202.log，勿再write_stdin或无故重跑；当前0服务器部署/GPU/训练/新成绩，完整目标未达，未推GitHub。
+
+
+## 2026-12-02 v2新train100/100表来源固定，真实CPU预算预检运行中（最新）
+
+来源session90328已正常结束勿write_stdin。官方92283/13182中按seed role-explicit-schema-v2-fresh-tabfact-train-20261202身份hash固定100题/100表，samples2d1da579b854514e80a947d49393373a4f194156c2e173ea80f197837e7b53e0。112994原身份/19317去重/0缺身份，57770可选；不按题面/标签/长度/分数选择，QA4096四项重叠0。另实际重算对程序范围与explicit-v1两批100的题/表/结构/cellbag均0，prior-two-studies-overlap.json保存。预训练/未索引历史不可保证未见。
+
+独立preflight_explicit_scope_training_v2.py已准备并实际启动session23624，输出p0-explicit-schema-v2-training-preflight-20261202，尚无终态/最终长度；下一轮先write_stdin23624，不重复运行或覆盖。正常100+三类共享修复300使用实际新v2入口/两tokenizer，0真实生成/训练。旧preflight不改，collector/冻结/服务器验收/GPU均未开始，完整P0—P3未完成，未推GitHub。
+
+
+## 2026-12-02 v2批量CPU39闭环/旧400真实记录保持通过；新来源扫描已启动（最新）
+
+scripts/verify_explicit_scope_pipeline_v2.py真实执行，runs/p0-explicit-schema-v2-pipeline-cpu-20261202保存39合成来源/117真实token消息响应与重放。实际操作/终态及QA逐字保持；声明/计划/QA输入最大1491/1290/211，0超3584，替身未强制预算，不证明新真实题预算/模型能力。旧expanded/compact200及derived100/explicit-v1 100在当前工作区实际重放共400，原914/469/477payload SHA保持，additional-legacy-and-budget-check.json保存本次证明。0模型/训练/新分数。
+
+已启动新来源prepare_role_train_sources，seed role-explicit-schema-v2-fresh-tabfact-train-20261202，输出p0-explicit-schema-v2-training-sources-20261202；扫描尚未终态，不能宣称100固定或隔离通过。来源扫描session90328仍待终态，下一轮先write_stdin90328，勿重复提交/覆盖。collector/预检/冻结/新GPU尚未完成，完整目标未达，未推GitHub。
+
+
+## 2026-12-02 角色/单行表达式说明独立v2接口已实现，CPU基础闭环通过（最新）
+
+新增role_scope_schema_v2.py独立METHOD/PIPELINE_METHOD-v2及role_pipeline显式explicit_scope_schema_v2分派；旧v1提示不改。说明selection含排序/位置/极值，statistic必须mode=groupby+aggregations；支持主张为假仍resolved，展示既有单行expression二元and/or比较树。仍要求1最终断言，跨input_from不可自动合并、不删条件、不强行取首行。新协议无新增公开操作/执行器放宽。
+
+v2身份/完整修复predict-replay及旧schema/排序/复合边界相关22项实际通过，非全量回归。尚未做新v2的39案例批量/旧300行为保持/真实token/训练来源或collector冻结；不能套用旧v1预算与部署包。0模型/训练/新分数，完整目标未达，未推GitHub。
+
+
+## 2026-12-02 多断言范围全覆盖细分，析取/多行拒绝CPU验证完成（最新）
+
+multiple-assertion-scope-audit.json实际统计17未解析失败中14多断言：10同引用、4不同引用，保留逐例问题/声明且不读参考重标。非11/6分类冲突：14含主动unresolved的多断言。同引用不证明单行或逻辑连接关系，0自动合并/分数改写。
+
+新增完整predict/replay析取6或10的两真一假及多行拒绝，现有单终点expression多行仍拒绝，不偷取首行。与原合取/排序边界共4项测试通过；文档condition-role-boundaries追加明确限制。未改执行器/接口/模型权重，0GPU/训练。下一步独立接口应说明selection排序与单行expression，跨范围能力需另设计，不把CPU支持夸大为已纠正14题。完整P0—P3未达，未推GitHub。
+
+
+## 2026-12-02 17未解析失败细分及同状态复合断言CPU见证完成（最新）
+
+unresolved-declaration-audit.json已实际核对17末次响应：11例多assertion却unresolved=false，6例主动unresolved（其中含多断言限制、真假混淆、日期差和题意不确定）。不是统一“模型不会推理”或人工误拒证明，0新模型。原接口只允许1终断言，不能静默选一个丢条件。
+
+现有core已支持kind=expression的and/or与比较树，但声明提示仅列cell/row_count。新增tests/test_role_compound_assertion.py在同一已准备单行数值上下界合取上跑完整predict/replay，真假均通过、编译不提前求真假；与排序边界共3项测试通过。未改执行器/提示或旧分数。该见证仅同状态同一行，不证明跨分支多范围断言都能合并。下一步区分可用同终态表达式与真正跨范围能力缺口，再做独立接口说明/CPU验收，不任意放行或同100叠GPU。整体目标未完成，未训练/推GitHub。
+
+
+## 2026-12-02 排序/位置角色边界真实CPU正反例通过（最新）
+
+新增tests/test_role_order_selection.py：独立三行合成题sortby→first均selection→最终cell断言，实际predict/replay真假均完成；sort或first标statistic仍拒绝。2新增机制测试与原范围/schema合22项通过。未改执行器/角色契约/历史声明或分数，0模型调用。结论是原执行器已有正确selection路径，无需为挽回10题放宽statistic聚合约束，不证明旧10题都语义正确。
+
+docs/condition-role-boundaries-20261202.md明确filter/sort/位置/极值均selection，group_aggregate为statistic，最终真假为assertion；作为下一独立接口说明依据，未修改已冻结提示/启动GPU。P0条件完整性/人工合法分母、P1—P3仍未完成，当前无存活模型队列，未训练/推GitHub。
+
+
+## 2026-12-02 显式schema失败100全覆盖机械审计完成（最新）
+
+report/mechanical-error-audit.json实际生成，477原件SHA保持：52声明失败=未解析/不支持17、statistic操作不匹配10、JSON10、引文7、超限2、其他6；计划失败8中域/依赖5，QA失败10中标签断言不一致6。不是人工合法性/误拒归因，误拒率仍null。
+
+statistic-role-audit.json实际核对10来源末次响应，10次first与4次sortby被标statistic；操作次数非题数，不能直接认定语义合法或误拒。下一步明确排序/位置选择为selection、statistic聚合的契约说明并用独立正反例验收，不自动改写旧标签/分数或立即同100叠提示。新结果文档docs/p0-explicit-schema-train-results-20261202.md。0模型调用/训练/默认变动；当前无存活实验队列，完整P0—P3未完成，未推GitHub。
+
+
+## 2026-12-02 两原任务成功终态归档，长度100完整已验收，GPU本地重放中（最新）
+
+审批恢复后实核GPU4121110与CPU4123325均退出：GPU explicit_scope_role_train100_replayed/exit0 unix1796214627.110572，100/100；CPU chapter4_complete_lengths_measured/exit0 unix1796211286.1285944，100/100。禁止重启两旧任务。两原目录完整导出下载SHA均一致，GPU477payload ZIP d45f63f20bb7467e064c1777ed34fd14d2f6c37e5167f17535ad2741b20a5c54；CPU ZIP066f964cb845be71851b42acf274f1f1a80abda80098cad3922bfc2ee9282634。
+
+长度v2已真实执行专用本地report，100题/44表，短2/长98/未知0，完整输入最小2433/最大192133129。local-report-entry-ready.executed=true。服务器完整分词证明与本地记录/SHA/统计验收分开，本地未重分词整表；不是问答准确率。原32GiB失败14条保留不改，96GiB重测成功不改变抽样/预算。
+
+GPU本地session86643已正常结束：477原件SHA保持，100官方重建/哈希选择/实际token解码消息执行全部复现。263尝试261返回，2输入超限保留；管线完成30/弱命中28，未达70%弱上界，不扩采/训练/默认切换。新报告及审核包已实际调用归档冻结库生成，误拒/放行仍缺合法审核分母。不得跨不同来源旧14直接声称翻倍提升。归档下载session62268已结束勿write_stdin。整体目标未完成，无新训练/默认切换/推GitHub。
+
+
+## 2026-12-02 GPU18/100、长度v2 16/100；新报告拒绝旧归档实际负例通过（最新）
+
+原GPU4121110/start1195323169实测unix1796208036.8833213存活18/100、无terminal；原CPU4123325/start1195351480实测unix1796208036.906125存活16/100、无terminal。未读本轮中途分数/改配置/重启。
+
+已真实将旧derived100完整已验收归档交给新report/review两个入口，均以Method/declaration protocol changed拒绝，未创建输出；旧469payload SHA保持。execution/report-cross-protocol-negative-check.json保存证据，0模型调用。该检查不是新一轮结果报告，report-entries-ready仍executed=false，仍需当前终态100和本地独立验收后执行。所有本轮工具会话结束，下一轮查两原PID/start，整体目标未达，无新分数/训练/默认切换/推GitHub。
+
+
+## 2026-12-02 原任务4轮确认存活：GPU17/100、长度v2 15/100（最新）
+
+GPU4121110/start1195323169实际unix1796207949.1740134存活17/100；CPU4123325/start1195351480实际unix1796207950.5407596存活15/100。均无terminal，原身份持续一致，未读中途准确率/改配置/换题/重启。各execution的latest-observation与observer为真实凭证。本轮有界观察session39089已正常结束，勿write_stdin；观察结束不是原任务停止。后续查两原PID/start，尚无新分数/归档/训练，完整目标未达。
+
+
+## 2026-12-02 GPU14/100、长度v2 15/100；schema输入开销实测+233token（最新）
+
+原GPU4121110/start1195323169实际unix1796207692.5446572存活14/100、无terminal；原CPU4123325/start1195351480实际unix1796207694.6983714存活15/100、无terminal，已超过旧14记录。另ps实际98.8%CPU/RSS23579636KiB/VSZ33906320KiB，日志无新错误；不据此保证全部大表成功。
+
+已对同固定100新训练来源用SHA认证原32B tokenizer比较base和explicit声明首消息，每题+233token，超3584由1→2，新增跨预算1；execution/prompt-token-cost.json含逐题记录。0生成/参考选题/运行配置变更，不是准确率或延迟比较。执行文档追加成本分析；不按中途成本修改冻结提示或换样本。
+
+两原任务继续，所有本轮工具会话结束，无write_stdin待续；下轮查原两PID/start。整体目标未达，无新成绩/训练/默认切换/推GitHub。
+
+
+## 2026-12-02 原两任务有界4轮存活：GPU13/100、长度v2 14/100（最新）
+
+GPU4121110/start1195323169实测unix1796207638.9281034存活13/100、无terminal；CPU4123325/start1195351480实测unix1796207640.2758243存活14/100、无terminal。4轮实际观察GPU11→12→13，长度14；当前不能断言96GiB足够或已通过旧失败点，需等真实完整终态。未读分数/改配置/换题/重启。execution快照/observer均更新。
+
+只读观察session58546已正常结束，勿write_stdin，观察到期不代表原任务停止；下一轮查原两PID/start。无新成绩/训练/默认变化，完整目标仍未达，未推GitHub。
+
+
+## 2026-12-02 GPU9/100、长度v2 13/100；新终态报告入口已独立准备（最新）
+
+原GPU4121110/start1195323169实际unix1796207366.8862095存活9/100、无terminal；CPU4123325/start1195351480实际unix1796207372.5925775存活13/100、无terminal。另真实ps确认CPU99.7%、RSS13942716KiB、VSZ19402524KiB，日志只有完整分词长输入警告；保存v2execution/resource-observation.json，不当模型推理或新失败。未重启/改冻结/读中途分数。
+
+新增scripts/report_explicit_scope_train_study.py与build_explicit_scope_review_packet.py，仅把终态核对分派到独立新collector，旧报告保留；语法检查完成，report-entries-ready.executed=false。须本轮成功终态100/完整归档/本地独立重放后才能执行，不把旧来源或未完成本轮凑成报告；审核模板仍空，不伪造人工/AI批准。新工具不在运行冻结库内，不改变模型路径。
+
+完整P0—P3目标未完成，无新成绩/训练/默认切换/推GitHub。所有本轮工具会话已结束，下一轮查两原PID/start，不重复启动。
+
+
+## 2026-12-02 两原任务4轮有界实测存活：GPU8/100、长度v2 12/100（最新）
+
+原GPU4121110/start1195323169实际unix1796207277.1928537存活8/100、无terminal；原CPU4123325/start1195351480实际unix1796207278.5441916存活12/100、无terminal。本轮4次真实/proc身份观察均一致，GPU6→7→8，CPU11→12；未读中途分数/改冻结/换题/重启。最新快照与observer保存各execution目录。
+
+有界观察session79597已正常结束，勿write_stdin；其结束不是原任务终态。下轮只查两原PID/start/queue或progress/terminal，仍无新成绩/归档/训练/默认切换。完整P0—P3目标未达，未推GitHub。
+
+
+## 2026-12-02 两原任务存活，长度v2独立归档报告入口准备（最新）
+
+实际GPU4121110/start1195323169 unix1796207052.8612306存活4/100、无terminal；CPU4123325/start1195351480 unix1796207054.9692066存活10/100、无terminal。仍两原任务，不重启/换题/改运行源码/读中途准确率，旧失败长度目录保持。
+
+新增scripts/report_chapter4_complete_lengths_v2.py，单独绑定新CPU PID/start及96GiB launch字段，仍检查原100身份/完整覆盖/unknown/SHA/统计；不修改旧报告原件。语法检查通过，复用统计/长度5测试再次通过，不是独立完整v2归档验收。execution/local-report-entry-ready.executed=false，报告未对本次结果执行；须真终态/原PID退出/完整归档SHA后再验。模型任务也无新终态/分数，整体目标未达，0新训练/默认切换/推GitHub。
+
+
+## 2026-12-02 长度v2资源重测已启动；原显式schemaGPU4/100（最新）
+
+新CPU唯一目录/memory/tableqa/runs/chapter4-complete-lengths-v2-20261202，PID4123325/start1195351480，启动unix1796206949.597238；实际unix1796206950.857986同PID/start存活，尚无progress/terminal。启动门槛实际检查MemAvailable>=192GiB、旧失败4029933/start1193639528已退出和前序完整阶段CPU成功；96GiB地址空间硬限，单线程/nice10/禁用CUDA。包6e853f93f71afa32fe77d236000657ae1eb5ae9928d957e6a530a2394c21978d实际验证。旧失败目录/14记录保持，不覆盖或重启。
+
+原GPU4121110/start1195323169实际unix1796206980.2300982存活role_train/4/100、无terminal，已真实开始生成；不读中途准确率，不改冻结库/预算/样本。两任务均有独立capture脚本，所有本轮工具会话已正常结束；下轮直接查原两PID/start。长度v2execution保存deployment/latest-observation，尚无终态/完整分层/归档；旧报告硬编码旧PID不能直接验新v2，需显式新身份版本，禁止手改旧原件凑验收。
+
+0新训练/扩采/dev确认test/默认切换；CPU无模型调用、不是新GPU队列。整体P0—P3未达，无新验收分数，未推GitHub。
+
+
+## 2026-12-02 原GPU仍加载；长度v2资源包准备，尚未部署（最新）
+
+实际unix1796206822.1782992原GPU4121110/start1195323169存活loading_models/0/100、无terminal；不重启/改冻结。服务器实际MemAvailable255025956kB（约243GiB），总263999768kB，cgroup限制9223372036854771712；旧长度32GiB原目录/14条/内存失败保持。
+
+新runs/chapter4-complete-lengths-v2-ready-20261202及zip已准备，包6e853f93f71afa32fe77d236000657ae1eb5ae9928d957e6a530a2394c21978d；仅原脚本地址空间32→96GiB（及说明），原source不改。原100来源/完整模板/3Btokenizer/3584分组不改；单线程低优先级无模型，注册明确资源重测不保证成功、不裁剪/换题。独立manager和新目录chapter4-complete-lengths-v2-20261202已准备/语法检查，尚未部署/启动。部署前仍需再次核对可用内存及原任务退出，不能将准备当运行。完整P0—P3未达，未推GitHub。
+
+
+## 2026-12-02 原显式schema队列加载中，终态独立验收入口已准备（最新）
+
+实际unix1796206735.559375原4121110/start1195323169持续存活loading_models/0/100、无terminal。不重启/改冻结库/读中途分数。新增capture-explicit-schema-train-20261202.py绑定原PID/start/protocol；只读快照和observer保存execution。所有本轮工具会话结束，后续直接查原进程。
+
+新增verify-explicit-schema-train-local-20261202.py绑定本研究execution及归档新collector，语法验收完成，local-replay-entry-ready.executed=false；必须真实成功终态100+原PID退出+完整归档后才执行。docs/p0-explicit-schema-train-execution-20261202.md记载来源/预算/服务器实核/启动/验收边界，不把准备当完成。尚无新成绩/训练或默认变化，完整目标未达，未推GitHub。
+
+
+## 2026-12-02 显式schema服务器预检通过，新train100唯一GPU队列已启动（最新）
+
+原session78307已exit0，勿write_stdin。服务器实际通过365payload、100官方重建/固定哈希选择、原模型/适配器全部文件、300正常消息和300修复记录/1200消息实际IDs/解码重放；新模型调用0，不等于语义合格或未来预算无超限。execution保存server-preflight/deployment-verification原始凭证，本地365SHA再次保持。
+
+唯一新目录/memory/tableqa/runs/p0-explicit-schema-train-20261202，PID4121110/start1195323169，启动unix1796206666.75822；实际unix1796206667.741579同PID/start存活，loading_models/0/100，无terminal。protocol fe861ed52f009d339951fca2133e4ca9433eaccc78bbb77d270f74a2a6d4ff70，原32B+原Tab3B、100新train/99表、共享1修复/4调用、总400。已提交一次start，禁止重复启动/改冻结库/看中途分数。下轮只查该原PID/start/queue/terminal，不因观察结束重启。所有本轮工具会话已结束。
+
+0训练/扩采/dev确认test/默认切换。终态必须explicit_scope_role_train100_replayed/exit0并100实际重放，之后完整归档/本地独立验收才报告成绩；旧14%仍保持不采用，不能跨来源当配对增益。大表内存问题与P1—P3仍未完成，完整目标未达，未推GitHub。
+
+
+## 2026-12-02 显式schema部署包完成，服务器仅CPU预检进行中（最新）
+
+新ready追加registration及唯一launch并重算协议，最终protocol fe861ed52f009d339951fca2133e4ca9433eaccc78bbb77d270f74a2a6d4ff70（取代初始bootstrap的0e6a，初始仅历史）；本地最终bootstrap再次通过。365payload/354源码，zip2b2f30d38224fbe6997a7f2d9f8aae793516c30e9e4d163777ae30727bbfc347/24901697字节。manager独立部署/启动/观察/归档，终态explicit_scope_role_train100_replayed，注册单臂100题400上限/共享修复/70%弱上界/0自动训练。
+
+服务器部署及仅CPU preflight已提交session78307，尚未返回；下一轮先write_stdin78307，不能重新deploy或声称服务器已验收。新目录/memory/tableqa/runs/p0-explicit-schema-train-20261202，尚未调用start/真实模型/训练。前序原100终态被部署门槛检查。所有旧队列禁止重启。最终部署凭证将写execution/deployment-command.json。完整目标未达，未推GitHub。
+
+
+## 2026-12-02 显式schema独立train100已实际冻结/本地bootstrap通过，全回归进行中（最新）
+
+runs/p0-explicit-schema-train-ready-20261202已由独立collector真实freeze，354源码，protocol0e6a52fabb69bcdbf630c197254211647149b55782e1733b9f7c5491bf4f10d1。本地bootstrap真实通过100来源/原模型预算/CPU记录及300修复记录1200消息绑定；method role-program-scope-explicit-schema-pipeline-v1，终态必须explicit_scope_role_train100_replayed，各题共享1修复/4调用合400上限。execution/local-bootstrap-verification.json已保存，0真实生成/训练，服务器预检/GPU尚未启动。
+
+完整回归session31284已正常结束：923项916通过7可选跳过，日志runs/p0-explicit-schema-full-tests-20261202.log；勿再write_stdin。冻结后不修改源码补测冒充同版本。尚无部署zip/启动脚本/服务器CPU核验或新分数；旧14%不改。大表内存问题及P1—P3目标仍未完成，未推GitHub。
+
+
+## 2026-12-02 显式schema新train100实际token/修复CPU预检完成，collector独立入口准备（最新）
+
+session31891已正常结束，勿write_stdin。runs/p0-explicit-schema-training-preflight-20261202已实际完成100正常记录/300消息和300修复记录/1200消息的真实token及完整重放、参考隔离。正常声明/计划/QA最大4890/4590/5329，超3584分别2/1/2；修复最大4931/4623/5361，超限2/1/2，全部保留不换题。替身不强制预算且原题意非语义合格，real_plan_qa_and_repair_budget_verified=false；未来真实路径/修复未知，不冒充无超限或模型分数。
+
+新增独立scripts/run_explicit_scope_train_study.py，仅显式新协议，独立terminal explicit_scope_role_train100_replayed；原run_role_train_study不改。当前仅语法及协议分派实际验收，尚未执行freeze/服务器preflight/部署/GPU/训练，不能称collector完整验收。新来源仍原100/99表样本hash09b35a4b5e3f6a3070ee4bc256882207b90779cacc7a49cff079b3b7965fbba1。下一步采集入口完整CPU冻结/重放检查与预算预登记；大表长度内存失败仍需解决，P0—P3目标未达。未推GitHub。
+
+
+## 2026-12-02 显式schema新train100来源固定，真实预算CPU预检已启动（最新）
+
+prepare_role_train_sources已真实完成新seed role-explicit-schema-fresh-tabfact-train-20261202，100题/99表；samples09b35a4b5e3f6a3070ee4bc256882207b90779cacc7a49cff079b3b7965fbba1。扫描112594原身份/19217去重/0缺身份，58591可选；对保留QA4096题ID/表ID/结构/cellbag重叠全0，先身份哈希选择，不用题面/标签/长度/分数。来源runs/p0-explicit-schema-training-sources-20261202，来源进程session23346已正常结束。
+
+新增独立scripts/preflight_explicit_scope_training.py，原preflight_role_training未修改；使用新显式协议、正常300消息及独立三类共享修复1200消息实际token与重放。已启动session31891，尚未终态/报告；下一轮先write_stdin31891，不重复启动或覆盖输出runs/p0-explicit-schema-training-preflight-20261202。20相关测试再次通过，不是全量回归。0GPU/训练/新分数，collector/冻结/服务器验收仍未接，完整目标未达。
+
+
+## 2026-12-02 显式schema39合成闭环真实token及300旧真实记录保持完成（最新）
+
+scripts/verify_explicit_scope_pipeline.py实际执行，runs/p0-explicit-schema-pipeline-cpu-verified-20261202保存39合成来源完整predict/replay、117真实token消息/响应对；同实际操作/终态及原QA逐字一致、参考隔离。声明/计划/QA最大输入1207/1290/211，均0超3584，但替身未强制预算，不能当新训练来源预算或模型能力证明。初次同名无verified目录仅HF缓存创建导致入口拒绝，未写结果；真实凭证在verified目录。
+
+当前工作区另实际重放expanded/compact旧200真实记录及derived旧100，均保持；旧914payload SHA原样。新增additional-budget-and-legacy-check.json保存旧100与合成长度检查。0新真实生成/权重/训练记录，new_accuracy=null。下一步独立新训练来源身份隔离/真实消息及修复路径预算预检；collector仍未注册新协议，勿直接调用旧研究启动。大表内存问题/P1—P3仍缺，完整目标未达，未推GitHub。
+
+
+## 2026-12-02 显式schema完整管线CPU闭环完成（最新，无新GPU）
+
+role_pipeline新增显式declaration_protocol=explicit_scope_schema，独立pipeline method role-program-scope-explicit-schema-pipeline-v1。原expanded/compact/derived默认和旧归档不改。新声明保留原编译结果并附schema_prompt绑定；prepare/QA前剥除外层后由原验证器重编译范围，拒绝提示hash篡改，不绕过校验。完整声明→四类准备→原QA及实际重放已通过合成CPU测试；首声明缺after仍消耗共享唯一修复，合4调用/1修复，不自动补字段。
+
+25项相关测试实际通过，含新完整管线4调用重放、跨旧协议拒绝和prompt绑定篡改拒绝；非全量回归，无真实模型生成/训练/新分数。尚未接新训练研究collector/冻结/token预算预检，不能直接启动旧run_role_train_study冒充支持新协议。下一步真实token预算与多场景重放；大表内存问题及P1—P3完整目标仍未完成。未推GitHub。
+
+
+## 2026-12-02 显式条件schema独立CPU接口完成（最新，无新GPU）
+
+新增tableqa/role_scope_schema.py，method role-program-scope-explicit-schema-cpu-v1；完整合成JSON显式含after:[]、input_from和嵌套operation/assertion，说明二者不可替代。独立提示绑定，调用原编译器时显式绑定基础方法并返回外层prompt身份；尚未注册模型/prepare/QA管线，不声称已可用于真实推理。原role_scope_declarations及历史14%结果不改。
+
+3新增测试与原范围/导入管线测试合19项实际通过：完整合成例真实解析/范围编译/契约转换、缺after仍拒绝、新旧身份隔离和参考不入消息。没有自动补依赖、没有执行断言真假或重新生成模型输出。下一步需要完整管线显式集成及真实token预算验收，再决定新来源验证，不能把CPU接口当提分。大表长度内存问题仍未解决，完整目标未达，0新GPU/训练/默认切换/推GitHub。
+
+
+## 2026-12-02 after实际提示全覆盖审计完成（最新，无新模型）
+
+已核对P0归档全部真实声明请求，系统提示均与冻结INSTRUCTION逐字相同；明确写after (predecessor IDs)，不是完全漏告字段，但无包含after:[]的完整条件JSON示例。69条可解析声明响应缺after，最终38来源因此失败；响应次数不等于独立题数，未证明缺示例是唯一因果。runs/p0-program-scope-train-report-20261202/after-schema-audit.json含逐来源证据/提示SHA，0新生成/旧分数改写。结果文档追加本次审计。
+
+下一步独立版本完整schema与合成可执行示例验收，再决定新来源验证；不能静默补依赖或在旧100题反复叠提示。长度内存失败仍需解决，完整P0—P3未完成。当前无新GPU或训练，未推GitHub。
+
+
+## 2026-12-02 P0程序范围100本地独立验收完成：14%弱命中，不采用（最新）
+
+原GPU100题成功终态后，469payload归档及本地100官方重建/固定哈希选择/实际token解码消息执行全部复现，原SHA保持。session22450已正常结束勿write_stdin。报告与审核包已实际由final-verified/source生成；archive-entries-ready.executed=true。100分母管线完成16/失败84，弱命中14；声明69/计划7/QA8失败，38题最终缺after。245尝试244返回，1输入超限保留。全部token未知null、已返回375782/64549；无合法审核分母，误拒/错误放行null，0语义批准。
+
+不扩采/训练/默认切换，不拿新训练14与旧12/17/Tab66比较泛化。审核包100声明30计划/70无计划，未填人工或AI标签。详docs/p0-program-scope-train-results-20261202.md。下一步核对after提示与契约，不修改旧分数。长度原CPU14/100内存失败仍保留现场、无重启；当前无原存活模型任务。整体目标未完成。
+
+
+## 2026-12-02 审批恢复，P0原100成功终态归档；长度原任务内存失败（最新）
+
+审批恢复后实际SSH成功。GPU4013584/start1193401975已退出，100/100，terminal program_scope_role_train100_replayed/exit0，unix1796196145.5284958；禁止重启。469payload归档802a739454e153930058335b79f4e56279d93e5807688cc3553c62f6f028bd8c，26058795字节已下载并SHA一致。runs/verify-program-scope-train-local-20261202.py已真实启动，本地重建/重放session22450仍待检查，不重复运行或覆盖final-verified/local-replay-work；未完成前不能称本地验收完成或发布新分数。下载session60810已结束。
+
+长度CPU4029933/start1193639528已不存在，只有14/100记录且无terminal；实际audit.log为memory allocation of 2281701392 bytes failed。不能当100分层成功，不覆盖/重启原目录。需要保留失败现场并设计能完整测量大表的资源策略；当前无存活原GPU/CPU队列。最近实测分别unix1796205132.6185412/1796205161.2559183。此前审批故障已解除，不再作为当前阻塞。
+
+整体P0—P3未完成、尚无新验收成绩/训练/默认切换/推GitHub。
+
+
+## 2026-12-02 远程检查因自动审批额度未执行，当前状态未知（最新）
+
+两次原GPU/CPU只读检查均在执行前被自动审批服务拒绝：usage limit使审核无法完成，并非认定动作不安全。未绕过审批、未重启原任务、未把拒绝当远端终态。当前GPU4013584/start1193401975及CPU4029933/start1193639528真实状态未知；旧32/100与13/100仅为上次实际观察，不代表当前进度。两execution目录approval-service-status.json另存本次故障，不覆盖旧latest-observation原始快照。
+
+这是本次审批服务阻塞首次记录，不借历史VPN故障累计blocked，不标目标完成。额度/审批服务恢复后只查两原PID/start与queue/progress/terminal，不重复启动。旧完整阶段CPU已结束，仍勿重启。整体目标未达、无新分数/训练/默认切换。
+
+
+## 2026-12-02 原GPU32/100与完整长度CPU13/100存活；长度报告及真实token校验已补齐（最新）
+
+原GPU4013584/start1193401975实测unix1796190289.1019974持续存活32/100、无terminal；原完整表CPU4029933/start1193639528实测unix1796190290.5333838持续存活13/100、无terminal。CPU此前11/100大表阶段实际ps确认100%CPU、RSS约10.5GiB，后已推进13，不是停止；完整表超模型长度警告仅为分词，不送模型。不得重启/修改原冻结库或按中途长度换样本。不读GPU中途分数。旧完整阶段CPU已成功结束勿重启。
+
+新scripts/report_chapter4_complete_lengths.py只在真实终态/归档后复核100身份完整分母、边界、unknown、SHA和统计，明确local_full_table_tokenization=false。2项新增报告负例与3长度测试共5项通过；不是重复全量回归。local-report-entry-ready.executed=false；finalize也仍false，尚无真实100归档或最终长短分布。
+
+本地已用原3B真实tokenizer及冻结first-request模板验证合成0/40/500行，输入386/715/5369，实际IDs及摘要与直接调用完全一致，参考隔离；凭证execution/local-synthetic-actual-tokenizer-verification.json。合成样例不计真实来源/模型分数，无模型权重或新生成。新报告模块未改正在运行的冻结包，仍原2payload SHA和32GiB CPU硬限。
+
+本轮有界观察session51662已按4轮正常结束，不再write_stdin；所有本轮工具会话均已结束。下轮直接查两原PID/start/queue或progress/terminal；观察器到期不是原进程终态。执行文档docs/chapter4-complete-lengths-execution-20261202.md已追加历史观察和验收边界。P0—P3目标未达，未新增GPU/训练/扩采/dev确认test/默认切换/推GitHub，历史四集独立得分保持。
+
+
+## 2026-12-02 完整原表长度CPU已启动7/100；P0原GPU27/100（最新实际状态）
+
+唯一新CPU目录/memory/tableqa/runs/chapter4-complete-lengths-20261202，PID4029933/start1193639528，启动unix1796189830.0780864；最新实测unix1796189873.8294275同PID/start存活7/100、无terminal。原GPU4013584/start1193401975实测unix1796189874.3388705持续存活27/100、无terminal，不读中途分数/改配置/重启。前序CPU4020025已成功结束并完整验收，勿重启或再轮询其旧句柄。
+
+长度任务沿用共同DataBench train100/44表、原冻结first-request库356payload/3B tokenizer；运行实际complete_input_tokens完整answer模板含原表所有行，不用局部视图/字符估计。4096总预算预留512、3584输入阈值；每题保存长度、消息及uint32le实际IDs SHA。完整source/hash/原80表报告与隔离/原100来源/tokenizer前置检查实际通过，每表加载前核Parquet。0模型调用/训练/官方评分/评测题面答案。
+
+独立CPU32GiB地址空间硬限、nice10、单线程/禁用CUDA，不改变P0推理冻结库。资源失败保留unknown，不当长表/删除/换题；任务意外终止先查实际原因，不覆盖重启。100覆盖与全部长度已知分别验收，complete_lengths_measured和partial终态区分。仍未终态，不宣称完成长短分层或未来请求无超限。
+
+包SHA d0e1bf108891638a97b525fc9a79ced400f702f595b8769486f6c4db23a7fb4e，5383字节/2payload，服务器实际校验后启动。scripts/audit_chapter4_complete_lengths.py与3新增测试；长度/首请求/完整阶段/归档11项测试实际全过，没有再跑全量。manager及capture在runs/；execution保存deployment/scope/latest-observation/observer，finalize-entry-ready.executed=false。详docs/chapter4-complete-lengths-execution-20261202.md。所有本轮工具会话已结束，无write_stdin待续句柄；后续直接查两原PID/start。
+
+下一步等原长度任务终态归档核验，再冻结真实教师采集；P0队列继续原100验证。正式主矩阵/三种子/人工审核/效率/test仍未完成，0新GPU队列/训练/默认切换/推GitHub，历史独立成绩保持，完整目标未达。
+
+
+## 2026-12-02 第四章1200完整场景终态及本地3800请求验收完成；P0原GPU22/100（最新）
+
+CPU4020025/start1193488901已真实退出，终态chapter4_full_stage_fixture_audited/exit0，unix1796189307.806202；12组各100合1200，服务器逐场景实际SQL执行及原表重放全部完成。禁止重启原CPU。归档19848c81bba5a38f735c04fd8daba56d60fa2ade4d293e3a02c07fc53b7b4bfb/18216070字节，6输出SHA一致；本地1200身份/唯一覆盖、3800请求两套input/受控output IDs及800原首请求逐字核验实际完成，原件SHA保持。没有本地Parquet/SQL重放，不作该主张。
+
+12组受控响应/物理count均100完成，0最终流水线失败/未捕获异常，最大输入3130/输出31，无输入超限/响应缓存；与官方题意无关，不是准确率。100来源真实记录证明no_repair_training线上消息与L4相同并各一次探查/修复，generic仅PLAN_FAILED、结构化保留INVALID_COLUMN，no_probe实际0探查并反馈PROBE_NOT_AVAILABLE/仍可一次修复。没有自然触发率、学生能力或训练消融成绩；CPU model_seconds为分词替身成本，且与P0并行，不作推理延迟/加速比。
+
+runs/chapter4-full-stage-cpu-execution-20261202的finalize-entry-ready和local-verifier-entry-ready现executed=true，archive-download-verification/local-output-token-verification/ablation-mechanism-verification均实际生成；trace SHA5b142f91b0a4e372f403b7c306d0c06a45eec361cb2ab19976a63e0b5e14647e。详docs/chapter4-full-stage-cpu-results-20261202.md，执行文档已追加实际终态，旧未完成说明为历史时点。
+
+GPU4013584/start1193401975最近实核unix1796189517.6369236持续存活22/100、无terminal，冻结357payload再次SHA保持；不得重启/改配置/读中途分数。CPU2payload也保持。所有本轮有界观察/下载/本地验证session91992/63737/19194/70499均已正常结束，不再write_stdin；下轮直接查原GPUPID/start/queue/terminal，不再观察旧CPU。
+
+下一步第四章同原100来源的完整原表统一模板长度/3584分层；局部视图3130不能证明整表不超限。随后真实采集与语义审核/独立适配器/三种子/主矩阵仍未完成。P0—P3整体未达，0新真实模型启动/训练/扩采/dev确认test/默认切换/推GitHub；四集历史独立45/66/BLEU26.7498/Hi49保持。
+
+
+## 2026-12-02 原任务继续；完整阶段归档本地token验收入口已补齐（最新）
+
+GPU4013584/start1193401975实际unix1796188933.2409067持续存活，15/100，无terminal；CPU4020025/start1193488901实际unix1796188934.8202643持续存活，613/1200，无terminal。未重启或改冻结库、不读GPU中途分数。原任务仍未终态，勿把观察脚本结束当任务停止。
+
+新增scripts/verify_chapter4_full_stage_archive.py，绑定原样本hash、800首请求原件SHA、1200完整唯一覆盖及原PID/start/终态；本地重算两tokenizer输入和受控输出IDs、异常/探查/修复汇总，核对归档前后SHA。不会另读Parquet或执行SQL，local_parquet_or_sql_replay=false，不把服务器SQL证据冒充本地重放。local-verifier-entry-ready.executed=false，必须终态归档后真实执行才改为完成。
+
+3新增归档测试及3完整阶段测试共6通过，覆盖缺失/重复/token篡改/伪造语义与训练批准拒绝；没有再次全量回归，前次906项899过7跳过仍是此前时点。新入口在正在运行冻结库之外，不改变CPU/GPU调用或预算。详docs/chapter4-full-stage-cpu-execution-20261202.md。当前0新正式成绩/训练/默认切换/推GitHub，P0—P3仍未达成。
+
+
+## 2026-12-02 P0原GPU10/100持续运行；第四章完整阶段CPU审计已启动（最新）
+
+P0唯一GPU4013584/start1193401975仍存活，最新实际unix1796188409.2595851 role_train/10/100，无terminal，不读中途分数/改冻结代码/重启。另独立CPU4020025/start1193488901，目录/memory/tableqa/runs/chapter4-full-stage-cpu-20261202，启动unix1796188323.8142629；最新实际unix1796188409.5385594原PID/start存活，145/1200受控场景，无terminal。后续先查两原PID/start与各自queue/progress/terminal，观察器到期不代表任务停止。本轮所有SSH/scp及测试会话已结束，没有write_stdin待续句柄。
+
+新增scripts/audit_chapter4_full_stages.py，只用原共同DataBench train100/44表，沿用冻结first-request库356SHA/800首请求和80表实际内容审计，再逐表SHA加载；P0运行source未改、没有第二条GPU队列。每题12受控路径合1200完整执行及各自从原表重放：L0—L4/三消融正常、L4探查后修复、通用反馈修复、no_repair_training线上探查修复、no_probe被拒后修复。普通8组首消息与两tokenizer IDs须复现前次800。CUDA禁用、OMP/OpenBLAS1线程；有实际SQLite扫描/查询，非模型生成。
+
+L0固定CPU_FIXTURE字符串，其他count(*)物理行数，与官方题意无关；fixture_output_matches不是问答准确率，强制探查/修复不是自然发生率。记录包外层fixture_only/0 real_model_calls/training_approved=false，非监督格式，不允许入训。不调用官方grader，不改reference来造正确答案；未捕获执行器异常逐例保留，全分母不跳过。当前所选表最大713107行/合2224552行，只用于成本画像，不据此重选。CPU与P0并行，不作正式加速比。
+
+审计包SHAde686496f8014f7ca5fcfc31b4ee598b8d4484eeb77cb5036d229b4d13bcff49，2payload及登记文档已服务器核验。3新增完整阶段测试+原首轮/选题共8项通过；全回归906项899过7可选跳过，runs/chapter4-full-stage-full-tests-20261202.log。不得把合成测试或CPU场景数当模型分数。
+
+终态需chapter4_full_stage_fixture_audited/exit0且原PID退出、12x100场景全覆盖及完整实际消息/执行重放；成功终态只代表审计完整，不代表无执行失败。manage-chapter4-full-stages-20261202.py finalize已准备未执行，finalize-entry-ready.executed=false；届时需真实导出SHA/下载逐项核对，不能冒充本地Parquet/SQL独立重读。完整原表长度分层、真实教师采集/监督语义/共同来源/三种子矩阵均仍未完成。详docs/chapter4-full-stage-cpu-execution-20261202.md；CPU凭证runs/chapter4-full-stage-cpu-execution-20261202。
+
+目前两原任务运行中，无新成绩/训练/默认变化。P0—P3目标未达，历史四集独立45/66/BLEU26.7498/Hi49及旧12/17不采用保持，未推GitHub。
+
+## 2026-12-02 程序范围新train100已通过最终v3服务器验收并启动（最新）
+
+唯一新目录/memory/tableqa/runs/p0-program-scope-train-v3-20261202，PID4013584/start1193401975，启动unix1796187454.8175218；最新实测unix1796187644.7754629原PID/start存活，role_train、2/100完成、无terminal。先查原PID/start及queue/terminal，不重启/修改冻结配置、不读中途分数。此前所有旧模型与CPU队列都已结束勿重启；本轮SSH/scp/预检会话均已结束，无需write_stdin旧句柄。
+
+新官方TabFact train100/99表，seed role-program-scopes-fresh-tabfact-train-20261202，samples9b9427859ae8324e9684312b4564204a7ecd06d5b8546d509f6869dbf2f96cbd；--no-ignore登记111994原身份/19117去重/0缺表，余59442。与保留QA4096和前两批角色研究100题的题ID/表ID/结构/cell-bag实际重叠均0。先身份固定后预算，不按题面/标签/长度/分数选择，不宣称预训练或未索引历史未见。
+
+当前方法derived_scopes：原32B声明/规划+原Tab3B，3584/512、seed42，共享一次修复、4次/题合400上限；无warmup/训练/扩采/dev确认test/默认切换。单臂可行性无同源基线，不能直接同旧12/17/Tab66比增益。低于70%弱上界不扩采，达到仍待语义审核。角色schema反馈现在明确missing/unknown；审核包补实际role_scope_inputs，report/review绑定新方法终态。
+
+启动前复现多义务同时越域时错误ID随PYTHONHASHSEED变化(a/b)，在condition_roles两处matched循环排序修复；拒绝条件和合法计算不变，反馈可确定重放。角色源当前547b16d5c6e7990dff7d98cbe0d5e7d9c8f4f6776d604749bec9d5eb859d3bf0，声明源7749ce8b1a984a3cc45c307def998dc9dadb62f635a2a377a88ab836b3e9db6e，pipeline仍f4e3482458d219a26eeb617042fe392eeba4cacf5c462714f543923945072ce1。v1仅本地，v2曾实际服务器CPU验收但无模型启动/结果，保留而不用；v3新目录重新验收。不得借用v1/v2凭证。已再次实际39合成三阶段/117token消息对及旧200真实记录当前重放，原914SHA保持，当前证据p0-program-scope-pipeline-cpu-v3-20261202；旧a012/eb39源码时点已过。
+
+当前CPU-v3正常100条/300消息最大声明3549/plan3527/QA3186，均0超；占位声明输出91。新增三类修复各100/合300记录1200消息重放，maxretry3590/3560/3218，声明修复1超3584保留，fixture不强制预算/与题意无关，不是模型成绩或未来保证。真实批量入口现显式注册scope_compiler/declaration_method和修复证明，旧缺字段/错版本不能冻结。全回归903项896过7可选跳过，runs/p0-program-scope-study-v3-full-tests-20261202.log。
+
+ready runs/p0-program-scope-train-ready-v3-20261202，346源码/357payload；protocol209e78dc2d6a821a57532ee62d46fe76eb2a43883e64b3e146e10bf7a80c18c8；zip0d99c3ce969506e07cb907911bbf92afcac86e74eb4e217d15e3c71a6dc46d71。实际服务器通过357SHA、完整官方train固定哈希/100来源重建、全部模型和原适配器、300正常+1200修复实际消息/input IDs和输出解码，预检0真实生成。原件已下载execution/server-preflight及deployment-verification，本地再次357SHA与门控保持。scope.json记录当前用户目标授权及范围，不假称逐包签认。
+
+终态必须program_scope_role_train100_replayed/exit0且原PID退出、100真实重放后再archive。manage-program-scope-v3-20261202.py archive与verify-program-scope-train-local-20261202.py仅准备/语法验收，archive-entries-ready.executed=false；不能把准备当完成。届时要真实归档SHA、从归档source本地官方来源/哈希选择、100实际token/解码/消息/执行/预算重放及原件保持，未知成本null/人工FRFA缺失null/0自动训练批准。完整docs/p0-program-scope-train-execution-20261202.md。四集历史独立45/66/BLEU26.7498/Hi49和旧12/17不采用保持，P0—P3未达，未推GitHub。
+
+## 2026-12-02 独立声明程序范围三阶段CPU闭环完成（最新，无GPU）
+
+新增tableqa/role_scope_declarations.py，role-condition-program-scopes-v1 / independent-declaration-source-scopes-v1；模型只声明原角色/操作/引文/after及input_from(source或显式前置输出)，不枚举域行ID。程序从独立声明和原表编译输入/输出域；断言阶段仅检查读取范围，不预求真假。独立实际计划仍另生成，绝不从其结果反推合法范围；不替代人工语义审核。未知范围保留unresolved，未知引用/环/断言后继/来源和编译结果篡改拒绝。
+
+role_pipeline显式derived_scopes，方法role-condition-program-scopes-pipeline-v1，正常3调用/共享一次修复最多4，规划消息只传scope引用、不重新塞长域ID数组；原QA模板/四公开类型/无摘要/默认与第四章不变。新范围见证验证物理统计单位/相关值/来源，可删无关列；已有count-row-identity许可才允许计数单元格来源差异沿后续确定性计算传播，值和贡献单位仍核对，不是普遍等价证明。源码角色kernel和旧声明未改。新初次编译记入verify_seconds，scope_declaration_seconds为其子集；后续编译及独立实际重放计入execute_seconds，不重复加成本。
+
+合成反例已实际证明：2原行先聚合成1再count，原行并集不变，旧角色域规则会接受错误计数QA；新见证因物理单位不符拒绝且原状态不变。10新增测试覆盖此反例、删无关列/count可选列/null与0、空集否定真假、全局并列、前向引用、位置选择的无关重排、来源/范围篡改及共享修复。全回归898项891通过7可选跳过，runs/p0-program-scope-full-tests-20261202.log。
+
+scripts/verify_program_scope_pipeline.py实际对固定39合成来源运行新三阶段并重放，117真实tokenizer input IDs/替身输出解码全核对；实际链/准备状态/原QA消息与旧fixture一致，参考替换不改消息。合成范围仅从事先单前置依赖构造，不从计划/答案推断。当前工作区另实际重放旧expanded/compact200真实记录，原914SHA保持；行为一致，不声称源码仍等于旧冻结。产物runs/p0-program-scope-pipeline-cpu-20261202，source a0128d787d94fb54fc55e62ca892a4d9ce264a23da062ecd0979881af0cd7bdc，pipeline f4e3482458d219a26eeb617042fe392eeba4cacf5c462714f543923945072ce1，helper170848a5864ebe0a7365204d0d1b6d5f691847244115acd83d29758c47586ef9。
+
+0真实生成/权重/训练资料，fixture未强制预算，39不是模型准确率/新误拒率。模型能否生成正确角色/完整条件/范围仍未证明。批量run_role_train_study及pair冻结仍只注册旧两协议，不可直接套新方法。下一步须新隔离train身份固定→真实token/修复预检→独立freeze/服务器CPU验收→有限可行性，不在旧100研究题GPU叠提示。目前无运行队列，旧所有PID均已结束勿重启；原12%/17%候选不采用、四集历史独立45/66/BLEU26.7498/Hi49保持；P0—P3与人工审核未完成，未推GitHub。详docs/p0-program-scope-pipeline-cpu-20261202.md。
+
+## 2026-12-02 配对研究完整验收不采用；第四章80表和800首次请求验收完成（最新终态）
+
+原GPU3825719/start1190175715已退出，terminal compact_role_pair200_replayed/exit0，unix1796173366.5994813；两组各100真实重放，510尝试≤800。旧CPU3829438/start1190228979也已成功结束80/80，terminal chapter4_source_tables_verified/exit0 unix1796156420.2298598。后来独立首次请求CPU3923553/start1192095360已退出并完整生成800记录；该子进程未保存退出码，原exit保持null，后续验证工具成功只证明完整产物。当前无GPU或CPU队列，不轮询/重启这些旧PID。旧所有SSH/scp/本地重放会话均已结束，无write_stdin句柄。
+
+P0同新train100/100表 expanded弱命中12%、compact17%，差+5pp，配对95%CI[-2,+12]pp；9紧凑独中/4原独中/8共同/79均未命中。声明通过43→38，准备28→26，流程12→18；最终失败声明57/62、plan15/12、QA16/8。输出上限103→15均声明事件；完整JSON59→154，紧凑116次完整但机械无效，主要角色字段37、原行ID31、引文13等（尝试不是独立题数）。完整紧凑返回出现88个整数列表域侧，不自动修补旧输出或按此改分。长度减轻但质量未解决，两臂均未达70%弱上界，不扩采/训练/采用/切默认，不在这100题继续GPU叠提示。人工合法性未知，FR/FA均null；QA最后标签与官方相符但声明不同2/1题仅待核实。
+
+完整914payload归档SHA a0b7cdb3abe99f4650df5d636b55efa14c16678b00ba898d4b3e1c251b23dbc8。本地实际从各自冻结source重建100官方来源/固定哈希，200实际token IDs/输出解码/消息/执行/共享预算完全重放，与服务器相同，914原件SHA保持，0新生成/本地远程权重。archive-entries-ready.executed及report-entry-ready.executed_on_real_study现true。报告runs/p0-compact-role-pair-report-20261202/report.json SHA32fa4b90ca17c46aecfc72f719a4db75f335fef6ce34411487a7a75d66c0358c，冻结统计库实际载入；mechanical-diagnostic已实际执行。两臂261/249尝试、261/248返回，紧凑1输入3599超限保留；紧凑全尝试token未知null，已返回390571/56792，原383885/80545。后端秒10566.14/7521.43，期间有CPU审计并行/固定顺序/不含加载，不作正式加速比。详docs/p0-compact-role-pair-results-20261202.md。
+
+第四章原表审计全80（train49/validation16/test15）实际指纹全与准备清单匹配；所选新100题/44训练表对eval表ID与实际指纹交集均0。90下载原件SHA匹配、4冻结输入保持，本地重新算身份交集；未本地重读Parquet/SQL。parent报告SHA9352e4e8f8cc9778b72d30a062c4ccb53604189c09b745960fbea6610a1c797b；terminal-verifier-ready.executed=true。原v6归一化/表加载/指纹函数AST与当前一致。44表本身曾用于研究，题ID不同，不称新表泛化；selected samples db8a3ea54e22b35eba89a10b99c914db885c36028a967fd5f00b0ef9c516fbce。
+
+新增preflight_chapter4_first_requests从实际入口截首请求/超限，调用前中断，0模型/SQL/监督；同源100八组800记录，私有参考替换不改消息，原两tokenizer逐SHA。首轮最大L0 2312、L1/L2 2877、L3/L4及三消融2214，两tokenizer计数一致/均0超限。未检查后续probe/repair/read预算，未算整表长短分类，不能当完整矩阵/训练资料。原包aab17b40cc3a899ff49419459a23439a59ba0ba244e6533015a1a396f8717508，356payload保持；下载4原件SHA保持，实际本地800消息两套1600 input ID数组全重算一致，来源/全覆盖/父报告绑定一致。报告SHA5c9b869c38b2c5f0b470a4fcf61881dda08c79d66eacb2bcbcf626db9db2f70b，证明runs/chapter4-first-request-execution-20261202/local-output-token-verification.json；无本地原表入口/SQL重放。2新增入口测试+3选题测试通过，全回归888项881过7跳过，runs/chapter4-first-request-full-tests-20261202.log。
+
+下一步P0重评声明表达负担与语义绑定，不用同研究100继续GPU调提示；P1仍需完整阶段及来源选择重建CPU验收、逐组真实教师采集/合格共同来源/曝光预算，之后才能训练。当前原80表、800首请求和P0两臂都已结束验收，勿沿下文运行中状态重启。四集历史独立Wiki45/Tab66/FeBLEU26.7498/Hi49不变，不能拿新train12/17拼旧分数；P0—P3目标未达、人工审核未补，未推GitHub。
+
+## 2026-12-02 第四章共同train100身份已固定，80原表CPU核验进行中（最新）
+
+原P0配对GPU队列3825719/start1190175715持续存活，最新unix1796155887.8301437 expanded/run、5/100，compact未启动，无terminal。继续同原队列，不重启/改冻结配置，不读中途分数。新增独立CPU原表审计PID3829438/start1190228979，目录/memory/tableqa/runs/chapter4-common-table-audit-20261202；最新unix1796155888.1101573同PID/start存活，10/80原表已核，无terminal。先查两原PID/start及各自queue/progress/terminal；旧SSH观察会话均结束，无write_stdin句柄。不要把CPU/观察器退出当GPU终态。
+
+为P1公平L0—L4准备共同来源，不再使用L4成功筛选114池。固定原DataBench semeval revision e75d53add267d2f9cfa32efd65ad77f0807adfad，完整train988逻辑hashd19271deff11a7906ab46e257f9392d91235201637eea0c0dfd50a18f81fb2d5与原v6一致；validation320/test522仅导出身份白名单，无评测题面/答案。输入zip0706a24614e26b46ff81626bac1e989e1928f56c6d34064526f8516c90a070b7，本地4payload SHA保持。
+
+scripts/prepare_chapter4_common_sources.py先按评测表ID/指纹隔离、再排先前研究题ID；--no-ignore扫描已知样本文件得2500原身份/500唯一题，余488；seed chapter4-common-official-train-before-arms-20261202固定100题/44表，samples db8a3ea54e22b35eba89a10b99c914db885c36028a967fd5f00b0ef9c516fbce，旧题ID重叠0。44训练表全部在既有研究出现过，明确不是新表泛化；选题前没有组别输出，不按题面/答案/长度排名。3选择器反例测试通过；本轮全回归886项879通过7可选跳过，runs/chapter4-common-source-full-tests-20261202.log。
+
+现在独立CPU审计只接原表/身份，CUDA禁用、OMP/OpenBLAS1线程，用原v6冻结归一化库及134输入SHA重算全部80官方原表指纹/文件SHA/行列数，再校验selected与评测的实际内容。审计包SHA02f97db3adcc5b25c1cc2efbf313e8aa9ad8d3d3db1abd0f47566e1a7fcb802b、4payload已服务器实核；尚未完整成功，不把已准备manifest当原表全验收。终态工具verify-chapter4-table-audit-remote-20261202.py仅语法准备，terminal-verifier-ready.executed=false；需真实成功终态/原PID退出后生成下载SHA并本地逐一核验。没有本地Parquet独立重算或新监督/模型准确率。
+
+新来源在runs/chapter4-common-training-sources-20261202，CPU凭证在chapter4-common-table-audit-execution-20261202；详docs/chapter4-common-training-sources-20261202.md。之后仍需官方来源重建/固定哈希复算、各组真实消息与预算预检、逐组真实教师链，失败/共同合格来源/曝光与监督token全报告；尚未训练/切默认或新GPU采集。CPU审计与P0并行，P0本轮耗时不能当正式效率或加速比。
+
+两任务均在运行，无新分数。四集历史独立45/66/BLEU26.7498/Hi49及原角色20/100不采用保持；P0—P3未达、人工审核未补，源码文档未推GitHub。
+
+## 2026-12-02 新train100双协议配对已通过服务器预检并启动（最新实际状态）
+
+唯一新目录/memory/tableqa/runs/p0-compact-role-pair-20261202，PID3825719/start1190175715，启动unix1796155192.1171036。最新实际unix1796155341.4678533同PID/start存活，expanded/run、role_train、1/100完成，compact尚未启动，无terminal。另实际确认子进程3825720存活，占双A40约37492/33120MiB；未据此声称已生成或新分数。先查原PID/start/paired-queue-status及两臂queue/terminal，禁止重启或更改冻结源码。此前全部旧队列结束勿重启，SSH/scp/预检会话均已正常结束，勿write_stdin旧句柄。
+
+新Tab官方train100/100表，先身份固定再预算，seed role-condition-compact-fresh-tabfact-train-20261202，samples9f158900191920bf45fad077baabb4023a53fd35293a65254cb6d492d7258b27。111294原登记记录/19017去重项/0缺表身份；与原研究100和保留QA4096的题ID/表ID/结构/cell-bag实际重叠均0。剩60229题，不按题面/标签/长度挑选，不声称基础预训练或全部历史内容未见。expanded/compact同100各自真实生成，原32B+原Tab3B适配器，3584/512、seed42、共享一次修复，每臂400/合800尝试；不训练/扩采/dev确认test/默认切换。不是使用旧100反复GPU叠提示。
+
+两组各100真实token CPU记录重放完成；原声明输入3462/0超，紧凑3599/1超（保留）；占位计划3851/1超、QA3171/0超，语义无关fixture不强制预算，不是未来长度保证或分数。run_role_train_study现在显式登记compact_ranges，旧包缺字段仍只认原方法；独立run_compact_role_pair强制同源/模型/预算，未授权切旧目录。2协议+2配对反例和原接口共13相关测试通过；全回归881项874过7跳过，runs/p0-compact-role-pair-full-tests-20261202.log。后新增报告守卫另2测试通过，不冒充已重跑883全回归。
+
+ready runs/p0-compact-role-pair-ready-20261202，两臂各339源码/共697payload。pair protocol95230934ac9c41b0f3e02ab07142030b4934ba05320cbab698f7d025f9de1992；expanded12e43fab996f8db54cb7e8098b6222c839228415711784478ebdf7976faaf820；compact91536bac06116bc98402c015498c51dba8cc5f0aabd0c0ffda45fbdb19857e26；zip29a7b6882ccbf3bdfeda62984332644bc4e6c0711305442adf49378fe2cf6690。服务器实际通过697SHA、完整官方train身份及固定哈希重算、100样本重建、两模型全部文件/原适配器、两臂各300真实消息/input IDs与解码一致，预检0生成；全部原始凭证已下载execution。当前源码678副本及697payload再次SHA保持；旧451归档原样、旧100默认入口当前实际重放一致（未在本次复核重做旧token IDs验证）。
+
+执行先expanded run/verify再compact run/verify，必须两组各100真重放和compact_role_pair200_replayed/exit0。归档archive-compact-role-pair-20261202.py、本地verify-compact-role-pair-local-20261202.py仅准备/语法验收，archive-entries-ready.executed=false；终态且原PID退出后才归档SHA/本地200实际token解码消息执行/官方来源核验。report_compact_role_pair同样未执行真实研究，强制完整重放/原件SHA/从归档source载入统计；全100失败分母、按表bootstrap、未知成本null，无人工FR/FA或自动训练。方法差异是编码加提示组合，不能全归因区间。详docs/p0-compact-role-pair-execution-20261202.md和输出前登记protocol文档。
+
+当前无新成绩/训练/默认变化；历史独立Wiki45/Tab66/FeBLEU26.7498/Hi49保持，P0—P3未达。原角色20/100不采用结论不变，不拿新train和旧开发/确认拼分。代码文档未推GitHub。下文“当前无GPU”及旧runner仅expanded状态已被本节取代。
+
+## 2026-12-02 紧凑声明已接真实三阶段入口并完成CPU重放（最新，无GPU）
+
+新增tableqa/compact_role_declarations.py独立role-condition-compact-ranges-v1，新pipeline方法role-condition-compact-verification-pipeline-v1；显式declaration_protocol=compact_ranges，默认expanded保持。只改变行域wire编码，完整JSON→有界解码→原角色/域/断言解析；来源/方法/codec绑定，拒绝截断/越界/重复。正常3调用，全题共享一次修复最多4调用，不新增公开操作/摘要/默认切换/第四章变化。
+
+3新增接口反例测试，全回归877项870通过7可选跳过，runs/p0-compact-role-full-tests-20261202.log。scripts/verify_compact_role_pipeline.py实际重放旧39合成默认记录并新运行/重放39紧凑记录，准备状态/实际链/执行证据/QA核对及后续规划QA消息一致；两原tokenizer文件身份核对，117组真实入口input IDs/替身输出解码全核验。产物runs/p0-compact-role-pipeline-cpu-20261202；0真实模型调用，fixture未强制预算，不是39题模型准确率/语义审核或提分。
+
+现run_role_train_study仍仅expanded旧研究，不可直接套新协议复用旧冻结/服务器凭证。下一步新隔离训练来源身份固定→实际预算→新独立冻结及服务器验收；不在旧100研究题GPU叠提示。原20/100弱命中不采用，所有旧队列结束勿重启，无训练/新GPU/默认变化。四集历史独立成绩保持，P0—P3未达，未推GitHub。详docs/p0-compact-role-pipeline-20261202.md。下文codec“未接任何模型入口”已被本节显式独立入口取代。
+
+## 2026-12-02 声明无损长度审计及独立区间codec完成（最新，无GPU）
+
+上轮归档/诊断为实际进展；本轮只读原451SHA保持的100题结果，159声明尝试=80不完整JSON+79完整。未修补80条截断。79完整返回正文token（排除EOS）31694→紧凑JSON19308→行域区间18271，静态减少39.1%/42.4%，不是生成成本/救回题数/准确率。区间比紧凑JSON45更短/34相同/0更长；79完整也不代表语义正确。
+
+新增tableqa/row_domain_codec.py独立source-row-domain-ranges-cpu-v1，显式ranges只压原行ID，原顺序/间隙/null/空集保真；按实际row_count拒绝未知/重复/重叠/越界/前导零/bool索引。未接模型解析/默认/第四章，不变条件/断言。2新增往返与边界测试通过。scripts/audit_role_declaration_compression.py已用原真实tokenizer执行79完整声明往返，runs/p0-role-declaration-compression-20261202含report/cases及源SHA；codec53aaaa6e392de06c2f10d8fb95eb5f897f7a78b8098178e2d0f999e3687228c0。
+
+下一步新紧凑声明协议/提示与解码后角色范围/两阶段重放，再新来源预算与有限可行性；不在旧100题GPU叠提示、不把压缩证明当模型已会生成。原角色100已成功终态/独立验收但20弱命中不采用，两个旧任务均结束勿重启。无新GPU或训练，人工审核/正式配置未冻，P0—P3未达、四集历史独立和默认保持，未推GitHub。详docs/p0-role-declaration-compression-20261202.md。
+
+## 2026-12-02 角色train100成功终止但不采用；第四章兼容性审计完整结束（最新）
+
+原3734634/start1188394663已退出，terminal role_train100_replayed/exit0，unix1796147511.9786808，禁止重启。100题272尝试/271返回，21流程完成/20弱答案命中；79失败=声明50/计划9/QA20。80条输出上限全在声明、42题受影响，机械接受0；1输入超限。只有20%弱合格上界，低于70%试采门槛，不扩采/训练/切默认。这是新train100，不能与旧独立Tab66%直接比较，无新开发/确认/test成绩或人类误拒率。
+
+451payload归档SHA22badacbd881b6b1269dc2a1bc113872296510b4056ddecae12b5dc082f282da，已实际本地从归档source重建100官方来源和固定哈希，100实际token/解码/消息/执行/共享预算完全重放，451原件SHA保持，未本地加载远程权重，0新生成。execution/local-independent-replay.json实际凭证，archive-entries-ready.executed=true。report_role_train_study/build_role_review_packet已真实执行，terminal-tools-ready.executed_on_real_study=true。报告runs/p0-role-train-report-20261202；复核包runs/p0-role-train-review-20261202含100首声明/49首计划、51无首计划单列，A/B全未填写，不假称已审。全部尝试token未知null，返回已知390771/76777；累计后端10091.49秒含CPU审计并行，不作正式加速比。详docs/p0-role-train-results-20261202.md。
+
+第四章独立CPU audit进程3741734/start1188521806也已正常结束，SSH75382已完成勿再write_stdin。冻结v6、官方grader4.0.1、原3B tokenizer实核114来源：L0 114来源/114记录；L2 0/0；L3 0/0；L4 114/346且原记录逐条相同；no_probe0/0；generic_feedback112/340；no_repair_training114/344。四主组共同完整来源交集0，不能删阶段直接训练公平矩阵；修复监督仅2条。134原输入SHA保持，下载输出SHA全部匹配，未做本地独立SQL回放，不是组别推理准确率。结果runs/chapter4-supervision-compatibility-execution-20261201/audit-result，详docs/chapter4-supervision-compatibility-20261202.md。CUDA禁用，无新模型或权重训练，审计记录不自动批准训练。
+
+当前这两个任务均终止，无需旧观察句柄。下一步P0先CPU压缩声明表达/范围来源设计和反例，不在同100题继续GPU叠提示；P1须新共同train队列及各组真实可见提示采集，不能绕消息一致性。目标P0—P3未达、四集历史独立与默认保持，未推GitHub。下文9/14运行中与工具未执行状态均已过时。
+
+## 2026-12-01 原角色train100推进8/100，终态报告与独立复核工具准备完成（最新）
+
+本轮开始实核3/100，最新只读unix1796138201.8385684：原PID3734634/start1188394663持续存活，role_train8/100、无terminal；execution/latest-observation.json原件。继续原进程，禁止重启/改冻结提示或预算。SSH观察已结束不是模型句柄，无需write_stdin旧会话。没有读中途模型结果或启动第二GPU队列。
+
+新增scripts/build_role_review_packet.py和report_role_train_study.py，均必须成功终态+本地100真实重放/来源重建+原件SHA保持才读真实结果。复核包取首次返回，后端未返回/阶段未达单列缺失，不能用修复替代；隐藏guard裁决/官方标签/最终QA，A/B审核身份/类型/布尔字段全部null。完整未知/漏标/重复拒绝统计；不假装已真人审核或代码可认证独立性。原始候选围栏安全展示。
+
+报告全100分母/失败阶段/共享预算/未知成本，弱答案命中只是语义合格链上界，低于70%直接不扩采，达到也仍待语义复核，不批准训练。输出上限标记与机械失败分离；已知返回token单列不填未知；无合法性审核分母时FR/FA均null。QA参考相符但断言不符只标复核，不宣称链合法误拒。
+
+4新工具反例测试实际通过，runs/p0-role-terminal-tools-tests-20261201.log。真实报告/审核包尚未生成，terminal-tools-ready.json executed_on_real_study=false，归档/本地验收也仍executed=false。待role_train100_replayed/exit0且原PID退出后归档下载、本地从冻结source全重放再运行；没有新分数/人工语义批准或默认变化，P0—P3未完成。详docs/p0-role-terminal-tools-20261201.md。
+
+## 2026-12-01 P0新train100来源/预算/服务器预检完成，真实角色管线已启动（最新）
+
+上一轮是实际进展；本轮从完整官方Tab train92283题/13182表核对原zip与训练JSON SHA，扫描398规范来源文件得110794身份记录/18917去重注册项（不是独立训练题数），包含保留QA Wiki512/Tab4096/Fe4096/Hi512及开发确认研究记录，无缺表身份。排表ID/结构/cell-bag后剩61042，seed role-condition-fresh-tabfact-train-20261201按身份哈希固定新100题/100表，先选后预算、不用题面标签长度分数。samples51a0bd61a96050a6e97644fd008610c93068d3f768c592781d4cffedcf891aaf。与保留TabQA4096题的题ID/表ID/结构/cell-bag均0重叠；不宣称基础预训练或未索引历史来源完全未见，也未假称全官方dev/test内容普查。
+
+sources在runs/p0-role-training-sources-20261201；真实token入口CPU在runs/p0-role-training-preflight-20261201，100记录/300消息token+解码+执行账本重放，私有参考替换消息不变。声明首次最长3577、0输入超；占位plan3858/2超、QA3522/0超；占位声明输出最大558/1超512，全保留。占位“行数≥0”不代表真实题意、fixture input_limit_enforced=false，不是成绩/训练或未来无超限保证，真实生成/修复未知。
+
+scripts/run_role_train_study.py独立freeze/preflight/run/verify已接。ready runs/p0-role-train-ready-20261201，protocol657493493cb30a1e6cb12238b87675c8ad863fd6f43d2efab67e874c00782e62，zip37d8dad54b5ca849d1cb54b68838e76f9807c7058dbde0a42206ed241caa3009，340payload本地再次SHA保持。服务器/memory/tableqa/runs/p0-role-train-20261201真实通过340SHA、100官方原样本/CSV、全train+冻结注册表固定哈希选择重算、原32B/3B全部文件和Tab适配器、300真实入口消息/input IDs与本地逐字核验，0预检生成。execution/server-snapshot已真实下载预检/部署/启动原件。15相关测试通过，2协议篡改反例拒绝；旧867全回归是上一轮时点，不称本轮868全跑。
+
+唯一新队列PID3734634/start1188394663，启动unix1796137381.4215071。最新实际观察unix1796137644.9565618：同PID/start存活、role_train2/100、无terminal；execution/latest-observation.json原件。后续直接查同一PID/start/queue/terminal，不重启、不改冻结规则/预算，不把观察过期当模型结束。所有SSH/scp观察句柄已结束，不再write_stdin12675/24069；它们不是模型句柄。旧3608364及Hi各旧队列已终止勿重启。
+
+本轮范围仅新Tab train100，原32B声明+规划、原Tab3B回答、3584/512、seed42贪心、全题一次共享修复/至多4调用，总400尝试；无warmup/训练/扩采/dev确认test/默认更换。归档archive-role-train-20261201.py与verify-role-train-local-20261201.py仅准备/语法检查，execution/archive-entries-ready.json executed=false；成功role_train100_replayed/exit0且原PID退出后才真实归档SHA、本地从归档source独立重建100来源/固定哈希及实际token解码消息执行预算全重放，原件保持。不能拿准备当验收。最近真实AI校准30%/35.48%不变、无新分数/人工语义批准，P0—P3未达、四集历史独立/默认不变，未推GitHub。详docs/p0-role-train-execution-20261201.md。
+
+## 2026-12-01 P0角色声明与完整三阶段模型接口CPU重放完成（最新，无GPU）
+
+本轮实际进展：新增tableqa/role_declarations.py独立role-condition-declaration-v1，公开白名单/稳定ID/来源方法绑定/严格围栏JSON；角色selection/statistic用四类v2参数，assertion为独立校验元数据不是第五公开动作。拒绝标签参考字段、重复键/非有限、非唯一引文、缺域/未知行，保留unresolved。初轮仅verification可行性，不把Wiki/Fe/Hi切到该受限方法。
+
+tableqa/role_pipeline.py独立role-condition-verification-pipeline-v1已接声明→四类准备执行→原R2模板QA；正常3调用、全题最多共享1修复/4调用，短反馈不堆错误输出，声明失败/超限/错误QA全保留，不自动换标签/回退。旧mode=A4只是完整计划接口，不是论文A4成绩。replay重建消息、真实执行/QA核对和非时间账本，后端异常重建/来源设置篡改拒绝；执行与校验分开计时，未知token保持null。
+
+补强condition_roles准备绑定，除state/domains还绑定声明内容/角色/计数许可/fulfilled，防止QA阶段换断言或伪造已履行条件。默认core/第四章/旧声明包未改。角色模块当前SHAeb39ae156b018f3a6f0e8da9c2be375fc1808e08acc62f02e8b8e0737c5609f4；v2旧CPU证明不对应当前代码，v3的46场景已重新实跑。角色声明模块SHAf37362b091a4722e88d59d5744062ae119b617991083177b383eb819268e580f，pipeline8da9c23cf8c2e614f93b3de3f6774926c385db8df9f4f47fee009302e4dd18a1。
+
+全项目867测试实际完成，860过7可选跳过，runs/p0-role-pipeline-full-tests-20261201.log。新增5完整接口测试含共享修复耗尽、schema/超限/消息源题篡改、QA错误不替换。scripts/verify_role_pipeline_synthetic.py已实跑39完整合成来源（11阈值/18否定/9全局并列/1计数QA），117替身调用、39消息执行账本重放，runs/p0-role-pipeline-synthetic-20261201。不是39次真实预测，actual_model_token_ids_verified=false，0新GPU/训练/监督记录/默认切换。
+
+下一步新训练来源官方身份/开发确认隔离/历史研究使用核对，先固定身份再真实token预检与有限模型冻结；目前还没有本轮真实来源冻结、preflight、服务器包或GPU队列。现4096 Tab官方QA池已用于保留适配器，不能不说明就称权重未见；需区分提示研究未用与权重未见来源。不得重跑旧开发声明队列。最近真实AI开发校准仍30%误拒/35.48%错误放行，人工与配置冻结未完成。目标P0—P3未达、四集历史独立和默认保持，未推GitHub。详docs/p0-role-pipeline-cpu-20261201.md。
+
+## 2026-12-01 P0角色分离及两阶段QA校验CPU闭环完成（最新，无GPU）
+
+tableqa/condition_roles.py新增独立condition-selection-statistic-assertion-cpu-v1，显式selection/statistic/assertion，复用题面跨度、前置关系及真实原操作，不把false断言当违规。run_role_preparation只允许唯一最终断言延后，未完成筛选/统计仍拒绝；现行四类v2编解码已过实际测试。角色断言元数据可用atomic/已有四类v1表达，不是第五公开操作，尚未接模型生成schema/默认/第四章。
+
+verify_role_qa接受整数0/1，在独立快照求值声明断言，只核对不替换3B标签、不改实际准备状态/来源；core抽象后终止规则不改。返回契约绑定准备state和domains hash，换值/换行/借初始契约/省略原范围均拒绝。statistic显式count_witness=row_identity才可比较同分组/同输出的count可选列写法；实际值和贡献原行一致才能履行统计义务，保留实际lineage/evidence/full signature，记录差异，不宣称普遍完整等价。sum替代count、分组改变、未知列不通过。
+
+27相关测试实际全过（9角色新增+原18），runs/p0-condition-roles-tests-20261201.log。覆盖否定真假、全局最小候选域、并列全保留、数值断言、多年in、detail/Total重复、失败回滚及QA来源/范围篡改。scripts/verify_condition_roles_synthetic.py已实跑46合成场景（11阈值/18否定/9全局并列/8计数），当前证据runs/p0-condition-roles-synthetic-v2-20261201，角色模块SHAf37abfdb8758af755e8b03d99d274c288a78bb0704750127fb6c71a9eb2d168b。无v2旧CPU目录在状态/范围绑定前，保留不作当前证明。合成不是官方train100、不是46题模型预测，0模型/训练记录/权重更新，不使用6开发题写特例。
+
+下一步接独立角色声明消息/解析与真实prepare/QA重放，然后新训练来源身份固定/隔离及token预检，再有限真实模型可行性。不能拿旧declare3/37可解析记录冒充新角色输出，不能把CPU看作已提分/新误拒率。旧30%/35.48%AI校准结论不变、正式配置未冻、当前无GPU队列。P0—P3未达、四集历史独立/默认保持，未推GitHub。详docs/p0-condition-roles-cpu-20261201.md。
+
+## 2026-12-01 P0五策略配对校准及误拒机制已实际完成（最新）
+
+分数据集by-dataset.json亦已实际生成：中间三配置Wiki FR1/4、FA5/15、覆盖7/19；Tab FR4/7、FA2/10、覆盖9/17；Fe FR1/9、FA4/6、覆盖5/15。Wiki合法仅4，不能用合并30%代表正式Wiki误拒；均历史AI开发诊断。
+
+scripts/calibrate_condition_declarations.py按预登记5策略执行CPU回放，0新增模型调用，原397SHA再次保持；60题/51候选/20合法31非法历史AI分母完整，9无候选单列。runs/p0-condition-calibration-20261201保存report/cases/CSV/图PNG+PDF、执行脚本副本及mechanism-review。实际脚本副本SHA与report执行值相同；图已视觉检查并修正文字重叠。18相关测试通过，runs/p0-calibration-tests-20261201.log（2新增）。
+
+实际结果：execution_only误拒0/20、错误放行17/31（54.84%）；conditions_if_resolved、input_if_resolved、input_output_if_resolved均误拒6/20（30%）、错误放行11/31（35.48%），21/51尝试规则，21无语义规则接受；declaration_required误拒16/20（80%）、错误放行0/31。仅执行37完成/14失败；条件配置14规则拒绝/12执行失败/4带规则接受/21未覆盖接受。当前执行器与旧冻结不同，不能把30%接在旧85/40/35后写连续提分。AI非人工，尚无可冻结配置。
+
+同一声明采集共同成本59返回、输入96716/输出22714 token、逐题累计2973.49秒（含调用解析，不含模型加载/不是QA e2e）；不能五组各重复计GPU，也不能说校验无声明开销。三中间策略接受相同，双侧域使2个原已拒绝的非法Wiki计划提前为输出域错误，只有定位改变没有决策增量。
+
+6个AI误拒机制已保存公开题面/真实首链/声明：3个Tab候选范围与断言混用（全局最低再核验城市、否定不存在被写ne过滤、球员轮数可断言不必过滤）；2个count可选列写法；1个Fe contains文本差异。两count真实前缀CPU见证数值/列相同但lineage/evidence/full signature不同，不能直接删count.column冒充完整证据等价。没有改旧计划或按标签加特例。
+
+下一步优先分开候选范围与最终断言义务，在训练侧合成反例验证受限等价见证/统计义务与证据区别，再设独立新校准；不在同开发题继续GPU叠提示，不冻结/扩采/训练。当前无GPU队列，旧3608364已成功退出勿重启。P0—P3完整目标仍未达，四集历史独立/默认不变，未推GitHub。详docs/p0-condition-calibration-results-20261201.md；下文“下一步五策略校准”已被本节完成状态取代。
+
+## 2026-12-01 P0声明队列已结束并本地重放，围栏解析缺陷已修复（最新终态）
+
+原3608364/start1185878177已退出，terminal condition_declarations_replayed/exit0，unix1796115222.0219007。60题=59真实生成返回+1输入超限。禁止重启，旧17/50/54/58等观察已过时，当前无GPU队列。
+
+397payload归档SHAf2e62af9452c6eb7fb6ba36e94204ef2e09841192aab26efdc911250629877ef；本地从归档source完成60条实际token/解码/消息/旧解析结论独立重放，与远程完全一致，原397SHA保持，0新生成/本地远程权重加载。execution/local-independent-replay.json为真实凭证。原冻结解析器直接严格JSON解码，59真实响应全带围栏导致原59invalid、1超限；12条output_limit_hit，不能全归因于截断。
+
+当前tableqa/condition_declarations.py解析器condition-declaration-json-envelope-v2只移除完整外层json/空语言围栏，再严格检查正文；不补括号/改操作，重复键/非有限数/尾文/不完整围栏仍拒绝。scripts/reparse_condition_declarations.py已重新核对397SHA并零生成离线重解析：37通过（22结构可检查、15unresolved）、22失败（12围栏不完整、7引文不在题面、2resolved双侧null、1引文无效）、1超限。结果runs/p0-condition-declarations-reparsed-20261201，记录hash2ec3ffdf2b391b25c470b66ed05851d3d7f00a5030eac0744c03ff479acebb88，parser源3e2d03d955163047987c09f9ba3fa3a29905ac318d51dca5b45f2367eabad8e0。22相关测试全过，runs/p0-fenced-declaration-tests-20261201.log。原59失败不改；工作区新解析器不是服务器冻结v1源码，旧包只从归档source验。
+
+五策略校准在读新逐题输出前登记：runs/p0-calibration-registration-20261201.json（unix1796115215.5549166），规范docs/p0-declaration-calibration-protocol-20261201.md SHA182c481ec0f1f0caa43517c3b355d6973403cea755538964926174dfc784f61b。下一步同51旧首候选/20合法31非法历史AI标签，对无语义规则、条件、输入域、双侧域、声明必需做配对CPU校准；失败/未覆盖全保留，不用参考或标签逐题改声明。人工效度未完成，22结构可检查不代表语义批准/达到5%，当前无新误拒或准确率。
+
+等待时实际补P1—P3凭证盘点docs/experiment-requirements-inventory-20261201.md，旧A/B与论文A0—A5/D0—D4不等价，现QA适配器不是操作链学生。scripts/audit_chapter4_training_coverage.py实核旧v6四原件归档SHA及全部346监督与已接受事件精确绑定：114来源，view114/plan118/read114，仅4探查来源（3.51%）、2修复来源（1.75%），2条结构反馈监督/4条probe目标；runs/chapter4-training-coverage-20261201。1新增反例回归通过，不改第四章或批准训练。正式L0—L4、三消融、配对、三种子/效率/人工/test均未据此宣称完成。目标P0—P3仍未达，四集历史独立/默认保持，未推GitHub。详docs/p0-condition-declaration-results-20261201.md。
+
+## 2026-12-01 P0声明重抽取已通过服务器预检并真实启动（最新）
+
+最新实际只读观察unix1796112575.1952932：同PID3608364/start1185878177持续存活，declarations6/60、无terminal；execution/latest-observation.json保存原始输出。下文1/60为初次观察，不是当前最新节点。没有持久SSH观察会话需恢复，下一轮直接重新查原PID/start。
+
+上一轮为进展；本轮实际完成真实token预检/冻结/服务器CPU核验并启动原开发60题声明重抽取。唯一新目录/memory/tableqa/runs/p0-condition-declarations-20261201，PID3608364/start1185878177，启动unix1796112216.5617874。实际观察unix1796112322.980228同PID/start存活、declarations1/60、无terminal；恢复直接查此原PID/start/queue/terminal，勿因观察到期重启。所有旧HiTab队列已完成，不再轮询或重启。
+
+仅原开发Wiki/Tab/Fe各20题，原32B无适配器、3584输入/512生成、seed42/贪心，每题一次无修复，总尝试上限60。真实token预检59预算内、1题8343超限保留，故实际至多59次生成；无新操作链/QA/训练/确认/test。部署样本白名单无参考/私有标签，消息hasha3457eca4fc3dccfaabb4776dcc697d2f55f1f740da57e015402f85f51e2f0ac保持。
+
+实际ready-v2为runs/p0-condition-declarations-ready-v2-20261201；326payload，zip49faf5ae186de30f4d4e334930e3136cebae90f0fab00872d879dbeab90f9264，protocolf33690a32a2369dffb241f0f1bfb8f76cabbb19b1c160a821f669d6d5acb17ca。早期ready缺完整协议自校验仅本地阶段，保留未部署；v2真实server通过全部payload SHA、原32B全部文件、60真实消息/input_ids与本地逐字一致。server-preflight/deployment/launch原件已实际归档到execution/server-snapshot，queue快照不是实时进度。
+
+scripts/run_condition_declaration_study.py提供freeze/preflight/run/verify，真实生成抄录输入/输出张量；24项相关测试通过，runs/p0-declaration-study-tests-20261201.log。后续须原队列condition_declarations_replayed/exit0、60全覆盖后完整归档SHA及本地从归档source独立重放，再做声明与同首候选校准。无新误拒/质量/准确率，未冻结正式校验配置；human审核仍未完成，hard_check_eligible不代表语义批准。目标P0—P3仍未达，四集历史独立/默认保持，未推GitHub。详docs/p0-condition-declaration-execution-20261201.md。
+
+## 2026-12-01 P0新版声明真实入口与首候选前缀审核包完成（最新）
+
+本轮为实际进展：新增tableqa/condition_declarations.py方法condition-declaration-input-output-v1，统一request/parse/declare入口，仍四类v2、不生成摘要答案；明确输入/输出域、null/空集、题目主体/列值、聚合来源。公开消息白名单仅问题和带稳定ID原表，源表/题ID/方法/消息hash绑定；拒绝重复键/非有限数/私有额外字段/缺失域/未知行，保留unresolved和生成失败。hard_check_eligible仅结构准入，不是人工语义批准/配置冻结。已用合成ReplayModel完成调用→解析→真实双侧契约闭环；0真实新声明生成/GPU/训练/test。
+
+scripts/prepare_condition_domain_review.py已实跑开发60题：按attempt首哈希取真实响应逐步执行，51首候选中14执行失败。75条件有25已执行同指纹匹配、50无匹配；无匹配背景5无首候选/21所在链失败/24执行完成但无同指纹。旧行域在成功匹配中4匹配真实输入、11匹配真实输出；这与孤立执行3/25/24统计不同，不能互相替代或判定语义。新审核包runs/p0-condition-prefix-review-v2-20261201含60请求/60前缀/可读review.md/summary源SHA；无v2早期目录保留，逻辑请求/前缀hash一致。匹配不是语义证明，未匹配不自动等于漏条件。
+
+23相关测试全过，runs/p0-condition-declarations-tests-20261201.log；3新增测试包含真实入口和参考隔离、解析/后端失败保留、实际前缀区分。下一步真实token预算预检→冻结新的声明调用范围→重新抽取与同首候选校准；当前新声明/配对新误拒/人工审核均未完成。不得把新提示当已提分，不重跑历史确认/test。P0—P3目标仍未达，历史独立45/66/BLEU26.7498/Hi49与默认不变，未推GitHub。下文旧Hi运行状态已由上一节终态纠正，不重启任何旧队列。
+
+## 2026-12-01 新目标优先P0：条件声明审计与输入/输出域CPU契约（最新）
+
+当前目标为补齐P0—P3：先解决条件声明质量/误拒与错误放行、统一错误分类，再补两章对照/三种子/机制案例，最后冻结后正式test一次及FeTaQA人工事实审核、教师学生实测效率。整体未完成。本轮不启动GPU/训练/test，不重复旧队列。
+
+历史85%、40%、35%不是同一配置连续改进：严格条件/行域17/20误拒、6/31错误放行；conditions默认规范化8/20、10/31；严格行域加真实二阶复核7/20、8/31。标签均为AI双审及裁决而非人工；60题中51有首候选、9无首候选。scripts/report_p0_evidence.py已实跑，runs/p0-evidence-20261201含JSON/CSV/Markdown/PNG/PDF，图已视觉检查，仅四个离散工作点，未做连续阈值扫描/冻结。100题拆解28/21/12/3/10/26来自历史confirmation/wikitq ABC；只汇总已有审计，不用于规则调参或再确认。
+
+scripts/audit_condition_declarations.py对开发60题/75条件实际全覆盖审计，runs/p0-declaration-audit-20261201保存源SHA/逐条公开输入绑定。30题unresolved、27条空行域、70条行域格式及原ID合法、5条孤立执行失败；3条匹配原表输入，25条匹配孤立操作输出，其中24仅匹配输出。不能把此自动转换为24条正确条件或真实前缀结论。引文75/75匹配也不证明语义完整。
+
+tableqa/condition_domains.py新增独立condition-input-output-domains-cpu-v1：显式input_rows/output_rows/status，执行前查输入、真实执行后查输出；未解析/缺失/重复/越界拒绝，失败原子回滚。None与空列表区分；不改变旧contracts/default/第四章，不自动将旧行域转换为输出域，尚未接模型或产生新误拒/准确率。20项相关测试实际全过（本轮7新增+原13），详docs/p0-priority-tracker-20261201.md。下一步为开发/训练侧新版声明提示及真实前缀审核，再同首候选配对校准；人工效度未完成，不可宣称满足5%。
+
+此前Hi元数据保护队列已真实完成：3549917/start1184744875退出，terminal hitab_protected_projection_three_replayed/exit0，unix1796106748.1034086；三组各100真实重放，禁止重启。834payload归档SHA85eadb35afa02f7ec1c227e4d8b69cdcae8e720c2140aa862ce225597a6c5263，本地300P+300QA独立重放全通过、原SHA保持，execution/local-independent-replay.json为实际凭证，归档/本地entry-ready已executed=true。train100/91表selected24%、catalog26%、nodes26%，两候选对基线+2pp区间均跨0，不采用/扩采/训练/切默认；不是独立成绩。CPU分支OR原型tableqa/hitab_left_paths.py及研究者能力见证已完成，未接模型，无新提分证据，优先级让位当前P0。旧下文58/100运行状态已过时。四集历史独立45/66/BLEU26.7498/Hi49不变，源码文档未再次推GitHub。
+
+
+
+
+
+
+
+## 2026-12-01 元数据保护前两组各100已真实重放，接续精确节点组（最新实际状态）
+
+唯一新目录/memory/tableqa/runs/hitab-protected-projection-20261201，原队列PID3549917/start1184744875实际持续存活，启动unix1796100883.6081417。最新unix1796105766.8401418 selected100与catalog_only100均已records_replayed100；仍nodes/run（接续unix1796104245.1749413），nodes58/100，无terminal/新分数。不重启、不改冻结代码或预算。只读观察session7133已按有界上限正常结束，56146/96338/87349/72561/26720/61965也均结束，勿再write_stdin；下轮直接查原PID/start/queue/terminal。旧3330250、3217468均已成功结束勿重启。
+
+新freeze_hitab_protected_study/report_hitab_protected入口显式protected_metadata分支；旧freeze/report默认方法不变。新统计从原模型请求复算projection_binding，拒绝把补原表列冒充保护元数据；必须新成功终态hitab_protected_projection_three_replayed/exit0，不接受旧节点终态。3新增负例测试，全回归832项825过7可选跳过，runs/hitab-protected-freeze-full-tests-20261201.log。
+
+本地runs/hitab-protected-study-ready-20261201：476源码/502payload；protocol187b6dff376899c8f55096cf4d42a179ae1565ff73f126f1a256b72c1c0172ba，zip92ec1c97e3d16e5bdb947809a20aa9b58d82c63d605f6e70278f01810f933841；launcher0611f1291a1d4d10cfb33521fe7c436cb81617478348fd85734117810bb8bf57；server preflight脚本a442353b4985fc815f91b52f526b57c3769b0b194f8294f32da6eab69ebb548d。绑定CPU-v2新100train/91表和samples d2fc50f05d30c79cd58c389c17ba12088a69c7c3218996eaa403314fb655407f，先身份固定后预算，仍selected/cat/nodes各400总1200尝试、一次共享修复、原32B+原Hi512 cp64 3B，无训练/扩采/dev确认test/默认切换。
+
+部署前实际检查新路径不存在、旧v2成功/GPU空闲。服务器实际通过502SHA、5208隔离注册记录官方身份/原fp/canonicalfp、完整官方train/dev排查与固定哈希重算、100官方样本重建、两模型全部文件与原适配器、三组300整表+100节点前缀记录对真实消息/input_ids一致、请求/实际元数据编译与QA重放一致。fixture超限保留，预检0真实生成，不把此当准确率或未来无超限保证。本地502payload/zip和CPU运行入口再次SHA保持。
+
+execution目录runs/hitab-protected-study-execution-20261201保存frozen-package、authorization、local-frozen-recheck、server-deployment-verification、server-preflight、launch-observation原始凭证。archive-hitab-protected-20261201.py和verify-hitab-protected-local-20261201.py仅准备/语法检查，executed=false；新终态后需真实归档SHA、本地300P+300QA实际token/解码/消息/请求与执行/官方配对统计。报告从归档冻结source载入，不用后续工作区覆盖，未知成本null/失败全分母/0自动训练批准。
+
+候选对selected包含目录/schema/契约组合效应，不可全归因于保护元数据；nodes对catalog进一步分析节点。详docs/hitab-protected-study-execution-20261201.md。新分数尚无、四集历史独立45/66/BLEU26.7498/Hi49保持、整体目标未达。源码文档未再次推GitHub。
+
+
+## 2026-12-01 元数据保护真实prepare/QA与新train100 CPU闭环已完成（最新，无新GPU）
+
+新增tableqa/hitab_protected_pipeline.py独立方法hitab-protected-first-projection-two-stage-v1：模型首轮请求原表列，程序依事先声明的新契约仅保留两派生元数据列。requested_operation_chain与实际operation_chain/operations分开，projection_binding保存请求/实际/来源表hash；不补原表左轴/度量列，不复活删行，首次投影后恢复原严格操作语义。正常两规划+原QA，一次全题共享修复、最多4次调用，四类公开操作/无模型摘要/默认及第四章不变。
+
+QA用记录响应逐条重建真实消息、执行失败重试及两轮事务，比较请求/实际链、审计、状态、trace、evidence及非时间账本，拒绝跨题/方法/变体、篡改、修复重置。按真实阶段边界重放，合法第二阶段首步反馈不被误判为全链中间反馈。相同证据QA逐字相同，原参考/私有标注不入消息。新collector_method=hitab-protected-projection-train-study-v1已在run_r2_training_pilot显式分派/inputs/verify登记，仅Hi train100，各4次上限；selected仍旧schema-first。helper不再只是无模型CPU函数，但尚无本候选真实生成或训练。
+
+11新增闭环测试；全回归829项822过7可选跳过，runs/hitab-protected-reply-schema-full-tests-20261201.log。旧方法source预算保持，复制旧v2预检后实际跑300整表+100节点前缀，消息和实际token IDs与旧CPU证据逐字一致；旧v1/v2归档819/825payload全部SHA再次保持，旧node/schema-first模块及retained默认配置与冻结v2副本相同。old-method-preservation.json记录实核。
+
+scripts/prepare_hitab_protected_study.py及verify_hitab_protected_preflight.py复用显式protected_metadata分支。先排除全部official dev/既有开发确认、原512/4096训练研究、两批schema研究及已完成node v1/v2同批研究表；5208条隔离注册记录（非去重训练数量），剩825；seed hitab-protected-projection-fresh-train-20261201按身份哈希固定新100题/91表ID/91结构，samples d2fc50f05d30c79cd58c389c17ba12088a69c7c3218996eaa403314fb655407f。ID/表ID/结构/cell-bag重叠0，先选题后测预算，不按题面/参考/长度/分数选题。
+
+初版runs/hitab-protected-study-cpu-20261201完成CPU后发现只描述单个投影schema、完整operations数组说明不够明确；没有GPU，原目录保留。现用完整回复JSON schema，外层仅operations数组、首步投影、nodes才可选第2步；仅为提示说明，不是约束解码器。新CPU-v2目录runs/hitab-protected-study-cpu-v2-20261201同100来源/固定路径逐字保持，300首轮消息改变、900其他阶段保持；schema-correction证明和当前400对真实批量入口/input_ids核验均实际完成，不复用初版证明。
+
+当前v2实际token：selected首轮3072/0超、数据8268/72超；catalog4121/2超、数据8403/73超；nodes4287/2超、数据8529/75超；相同整表QA7699/63超。研究者最长路径fixture数据4346/2超、QA3233/0超，不是模型路径/充分证据/救回题数。全保留超限，未来模型选择/修复/QA未知。候选fixture实际只请求原表列，真实编译附加元数据；300整表记录对+100节点前缀记录对均消息hash与两真实tokenizer ID逐字一致，官方来源/禁用来源身份已复核，0真实生成/训练。
+
+下一步为本候选新增独立freeze/服务器preflight/统计归档入口，绑定CPU-v2而非初版；旧freeze_hitab_node_study及report_hitab_nodes仍只认旧节点study身份，不能直接套用或手改JSON。新来源未来三组各400总1200尝试，同原模型/适配器/解码/预算，不训练/扩采/dev确认test/默认切换。当前尚无新冻结/部署/服务器预检/GPU队列，旧3330250/3217468均成功终止勿重启。候选对selected差异包含目录/schema/首轮契约，不可全部归因于元数据保护；节点对catalog的同源差值才进一步分析节点作用。详docs/hitab-protected-pipeline-cpu-20261201.md。四集历史独立成绩不变、整体目标未达。代码文档未推GitHub。
+
+
+## 2026-12-01 VPN恢复，节点v2完整失败验收；首次投影元数据保护CPU原型完成（最新）
+
+用户恢复目标后已实核aTrust Up与SSH成功，连接阻塞解除；不再使用旧blocked计数。computer-use技能检查发现已有aTrust安装、未返回可操作窗口，尝试打开过程工具状态丢失，未操作登录/凭据/配置；随后实测网络已恢复，不能断言由该尝试引起。原3330250/start1180351523已退出，terminal hitab_left_node_three_replayed/exit0，unix1796061909.7493944；三组各100真实重放。不要重启v1或v2，当前无新GPU队列，旧各观察句柄均失效/结束。
+
+同100train/92表 v2 selected31%、catalog_only1%、nodes4%，准备58/6/10；尝试277/213/218=708≤1200，响应240/210/215，修复21/99/97，输入超限37/3/3。目录减基线-30pp CI[-39.39,-20.83]；节点减基线-27pp CI[-37.25,-16.67]；节点减目录+3pp CI[-1.02,7.48]（名义未校正），不采用/扩采/训练/默认切换。selected与v1的100对消息/实际输出IDs/答案和状态完全相同，重复调用不是缓存；不是新独立泛化，也不与旧独立Hi49比较。节点11条提交筛选、10完整准备/4弱命中，0语义批准。基线1空证据命中仍待核实，未知token保持null。
+
+825payload归档SHA0fa2e3bf881962f593de99487ce0aaf51f80d8a029df4e7a47c27ce22f8387b6，本地300P+300QA实际token/解码/消息/执行/官方计数全复现，原件SHA保持，未本地加载远程权重/新生成。runs/hitab-node-study-v2-execution-20261201的local-independent-replay、paired-report、node-interface-diagnostic、projection-requirements-audit和selected-control-reproduction已实际完成。报告SHAd08a54f2680ea31287c497ee89339e4cc0af1e82b8efe80c24af6916ecd26101。归档/本地验收entry-ready现在executed=true，不再沿用尚未执行描述。
+
+v2真实字段错误消失，但目录189/节点183次必留列失败。独立原结构重算并用真实parse逐条确认372次均真缺列，无错误拦截。目录174/节点169次只漏派生结构元数据，共343；另15/14共29次同时漏原表左轴。两组113/76次有效解析输出恰为示例c0,c1，可能示例锚定/长目录注意力不足，未证明因果。旧契约要求显式保留全部列，旧拒绝正确，不能放宽旧分数挽回。
+
+新增tableqa/hitab_projection.py独立CPU契约hitab-protected-metadata-projection-cpu-v1：首次投影仅自动保留c{raw_width}/c{raw_width+1}两列派生路径/行类型，模型仍显式选原表列；未知字段/列、非投影、遗漏原表左轴继续拒绝，不补度量列/原始左轴、不复活删行。记录requested/effective/源表hash/新版本；旧core默认和v2提示/结果完全不改。只对完整原表的首次投影生效，后续语义未改，当前未接任何模型/协议/prepare/QA。
+
+runs/hitab-protected-projection-cpu-20261201对既有训练侧372失败尝试仅做首轮CPU能力见证：343元数据遗漏投影执行保真、29原表左轴遗漏仍拒绝，0剩余链/QA/新模型调用，不是恢复343题或新准确率/链批准。6新增测试，全回归818项811过7可选跳过，runs/hitab-protected-projection-full-tests-20261201.log。详docs/hitab-node-v2-results-20261201.md。
+
+下一步先完成新契约真实prepare/QA/整体重放与requested/effective审计，再做新来源固定哈希CPU/token预检；不得把CPUhelper当模型已可用，不在这同100研究题继续GPU叠提示，不运行旧已消费dev/确认/test。后续GPU须新独立目录/来源/模型/预算冻结与服务器CPU验收；当前没有新冻结/启动，四集历史独立45/66/BLEU26.7498/Hi49不变，目标未达。源码文档未再次推GitHub。
+
+
+## 2026-12-01 VPN断开，v2远端当前状态未知；已请求重连（最新）
+
+本轮原观察从selected64推进至75/100，最后实际unix1796057993.6029449 PID3330250/start1180351523存活、selected/run、无terminal，catalog_only/nodes均0。随后工具超时/exec运行环境重建，旧观察句柄82782已不可依赖，不再write_stdin。恢复后两次单次SSH均连接超时；本机只读实际确认aTrustVNIC Disconnected，内网10.*路由无条目。不能将旧75当当前进度，也不能宣称原实验已停止/成功；当前远端进程状态未知。
+
+已向用户请求重新连接校园VPN/aTrust，等待「已连接」。只恢复检查原PID3330250/start1180351523及同一目录queue/terminal，不重启、不重复提交。当前已在连续第3个目标轮实核同一联网阻塞（aTrust仍Disconnected、内网路由仍无、SSH再次超时），已满足三轮blocked审计；需要用户恢复VPN这个外部状态，接下来请求目标工具标记blocked，未完成目标。此前其他历史VPN故障不计入本次连续三轮。
+
+本地493冻结payload与部署zip1045ae0b1b84322166379664ea9dd6536d9c35cb4947e4c14d84d5d39aff45b7再次实核保持。observer-20261201-2.jsonl保存原始快照，latest-observation为最近真实旧观察；connectivity-status-20261201.json另记当前连接故障/远端未知，不篡改旧alive值冒充当前。0新模型调用/训练/重启；四集独立成绩和默认不变，目标未达。
+
+
+## 2026-12-01 节点接口v2完成服务器预检并启动同批复测（最新实际状态）
+
+原v1已完整结束/跨机验收不采用，禁止重启3217468。新目录/memory/tableqa/runs/hitab-node-study-v2-20261201，唯一新队列PID3330250/start1180351523，启动unix1796056950.0847135，实际/proc存活且selected/run；最新unix1796057792.8741796 selected58/100、其余0，原PID/start持续实际存活，无terminal；较早已确认子进程3330254占双A40并真实生成，尚无新分数。观察session13609及1617均已按有界上限正常结束，勿再write_stdin；下一步直接查同原PID/start，不重启。后续先查这一个原PID/start/queue/terminal，不重复启动，不修改冻结源码。
+
+v2结果前已补可执行首轮keep_columns示例；此次依据v1目录61/节点98来源真实投影字段错误开展接口修正复测。同100train/92表，samples d4729cf8710987a3eebdc13276c004e7339d6ca4e491aa3bb4d9a3d4f01096ea，三组重新生成，各400总1200尝试，一次共享修复，原32B+原Hi512 cp64适配3B。selected方法/全部来源/模型/预算相同；不声称重复基线零成本或新独立泛化，不训练/扩采/dev确认test/默认切换，v1所有不利结果保留。
+
+ready-v2为runs/hitab-node-study-v2-ready-20261201，467源码/493payload。protocol23a39752fd24ee8ff7874212e7d36b22e64c10ee4bb0b6e2650fc18f043d0ca9；zip1045ae0b1b84322166379664ea9dd6536d9c35cb4947e4c14d84d5d39aff45b7；launchera4e82f2aa263c28950b47813f604c35538cea0bbd7d3e003fbaa7fe1d08c79d3。本地AST证实推理模块仅METHOD/SCHEMA_COMMON不同，另冻结工具和测试有变，不能称整个source仅常量不同。493payload再次SHA保持。
+
+服务器实际通过493 SHA、5108 blocked官方身份/原fp/canonicalfp、全部官方train/dev隔离和固定哈希取题重建、100样本、两模型全部文件与原适配器、三组300整表CPU记录对+100节点前缀记录对真实消息/input_ids逐字一致。fixture超限保留，预检0模型调用不等于未来无超限。部署前实际确认v1终止/GPU空闲/新目录不存在。execution-v2保存原始preflight/deployment/launch及授权，不修改旧v1凭证。
+
+新归档archive-hitab-nodes-v2-20261201.py及本地verify-hitab-nodes-v2-local-20261201.py仅准备和语法验收，executed=false；绑定新目录/协议，不借用v1SHA。待真正三组各100重放和hitab_left_node_three_replayed/exit0后完整归档、本地300P+300QA实际token/解码/消息/执行/官方配对统计及接口诊断，不能仅据启动或准备率宣称提高。详docs/hitab-node-v2-retest-20261201.md。四集历史独立成绩不变、整体目标未达，源码文档未再次推GitHub。
+
+
+## 2026-11-30 节点v1完整结束：基线31%、目录0%、节点2%，严重接口失败，不采用（最新终态）
+
+原3217468/start1178129197已退出，terminal hitab_left_node_three_replayed/exit0，unix1796040906.0336316；三组各100真实重放。禁止重启旧队列。旧14742/6475/24930等观察均非模型句柄，不据其超时重启。latest-observation unix1796045278.4109936已确认原进程不存在。
+
+固定train100/92表 selected31%、catalog_only0%、nodes2%；准备58/0/4，实际尝试277/199/209=685≤1200，输入超限37/2/4，修复21/99/99。目录减基线-31pp CI[-40.40,-21.78]，节点减基线-29pp CI[-38.30,-20.00]，节点减目录+2pp CI[0,5.10]，名义未校正。0采用/扩采/训练/默认更换，不能与旧独立Hi49比较。节点6条提交筛选、4完整准备/2弱命中，0语义批准；基线1空证据命中待核实。总token未知null，后端时间1271.84/1664.55/2909.34秒不含加载、非e2e。
+
+完整819payload归档SHA0a70793faec50b1672f33ec7e6043346b2f2b1b0988b2385fc8e07e2b9b601c4，本地300P+300QA实际token/解码/消息/状态/官方计数一致，原件全部SHA保持；用冻结v1不是工作区v2，0新生成/本地远程权重加载。runs/hitab-node-study-execution-20261130的local-independent-replay.json、node-interface-diagnostic.json、local-replay-work/paired-report.json均已实际完成；报告SHA08d74cca41c91aec9c733b476316c283ae6b7ef7f64bc121fa8213cebc967294。
+
+真实首轮响应审计：目录61来源、节点98来源投影字段错误，随后首轮接受0/6；其余还含非法封装/操作类型、JSON错误，不能只称字段不一致。目录80次None/None、24次非对象，节点94次column_ids缺keep_columns、30次columns_to_delete缺该字段，都是尝试不是独立题数。样例000节点修复首轮后仍因聚合缺输入列失败。v1提示缺实际keep_columns说明是严重已证缺陷，本次不支持评估节点算法有效性，也不能断言全部失败仅由此造成。
+
+结果统计前已准备的v2首轮可执行示例/400对CPU复核仍无新GPU/部署。实际失败支持下一次新目录修正版可行性复测：同批100train三组最多1200尝试，一次共享修复，不训练/扩采/dev确认test/默认切换；需新源码/模型/来源/token冻结与服务器验收。标为接口修正复测，不是新独立成绩；保留v1不利结果，不据旧dev调参。详docs/hitab-node-study-results-20261130.md。四集历史独立分数不变，目标未达。
+
+
+## 2026-11-30 原节点v1两组已真实重放，接续精确节点组；本地v2仍未部署（最新）
+
+原3217468/start1178129197持续实际存活，最新unix1796038056.4322634 selected100与catalog_only100均已records_replayed100；原队列于1796037885.3115346自动进入nodes/run，nodes3/100，无terminal；子进程3234544实际占两A40约35000/36734MiB，已开始真实生成。0新分数，不根据前两组中途成绩改提示或配置。不重启、不改原冻结v1源码或数据。只读观察session6475已按有界上限正常结束，勿再write_stdin；随后单次SSH确认原PID/start及节点子进程真实存活。下一步直接查原PID/start/queue/terminal，不重启。session24930/28893及其他旧观察已正常到期，勿再write_stdin。
+
+静态复核发现冻结v1的SCHEMA_COMMON没有给出投影keep_columns字段，catalog_only/nodes首轮系统均未定义该键，而实际解析器要求它；execution/schema-doc-audit.json保存源SHA/真实columns误用拒绝反例。仅提示接口说明缺项，未检查中途准确率，也不能断言模型一定出错或该项造成低分。
+
+本地hitab_node_pipeline修为方法hitab-column-left-node-two-stage-v2：补可执行JSON投影示例和keep_columns/mandatory要求；AST对比证明只改METHOD与SCHEMA_COMMON常量，执行/目录/数据/QA逻辑不变。新增实际首轮示例过真解析器检查，810回归803过7可选跳过，runs/hitab-node-schema-doc-v2-full-tests-20261130.log。
+
+runs/hitab-node-study-cpu-v2-20261130重新CPU验证同100/92表、同样本hashd4729cf...、同固定路径；200条catalog_only/nodes首轮消息各+48token，selected全阶段和其他数据/QA消息逐字不变，AST/逐题核对在schema-doc-correction-verification.json。首轮catalog4378/1超，nodes4569/1超，其他长度同原；0真实v2生成，没有v2 freeze/服务器预检/队列。新增scripts/verify_hitab_node_preflight.py实际复核v2批量300整表记录对及100节点前缀记录对：官方100来源重建、全部消息hash及两实际tokenizer的input_ids逐字相同，runtime-entry-verification.json为本次真实凭证，0新模型生成。未复用v1凭证。scripts/freeze_hitab_node_study.py现在先比对全部方法版本再创建目录；旧v1预检配工作区v2实际被拒绝，未创建部分冻结目录，old-version-freeze-guard.json保存反例。
+
+原ready-20261130的462源码/488payload逐SHA仍原样，服务器仍v1；不要把工作区v2当作运行版本，不修改原proposal/strategy_spec。原v1终态后必须由verify-hitab-nodes-local脚本先加载归档source再重放，不能直接用工作区v2 inputs验旧v1。v1全结果保留，之后审计真实API参数错误/修复比重再决定是否需要新修正版验证，不自动重跑或宣称文档修复提分。docs/hitab-node-schema-doc-fix-20261130.md。
+
+新增scripts/audit_hitab_node_attempts.py仅在原件SHA、真实三组终态和本地300P/300QA完整独立重放之后统计真实投影字段/错误/后续修复；不读参考、不自动重跑。2新增反例测试及原2统计测试通过；全回归812项805过7可选跳过，runs/hitab-node-attempt-audit-full-tests-20261130.log。尚未对当前v1真实结果执行。原进程观察以本节首段为准，观察器到期不代表模型队列终态。
+
+额外100固定官方参考的可评分/自匹配检查全过，execution/reference-integrity.json；只是参考数据合法性，不是模型100%准确率，0额外模型生成。新dev已消费不可调参/训练/再次确认。当前四集历史独立/默认不变，无新模型分数、整体目标未达。源码文档未推GitHub。
+
+
+## 2026-11-30 精确节点新train100三组已启动（最新实际观察）
+
+GPU14唯一新目录/memory/tableqa/runs/hitab-node-study-20261130，原PID3217468/start1178129197实际存活；最新只读观察unix1796035411.203141 selected46/100、catalog_only0、nodes0，仍selected/run，无terminal。启动unix1796034726.8548462。恢复先查原PID/start/queue/terminal，禁止重启或更改冻结源码。旧3189819独立验证已完整结束并验收，不再轮询/重启。当前无新分数、目标未达。有界只读观察session74272已按5分钟上限正常结束，不能再write_stdin74272；其到期不是原模型终态。后续直接核查原PID/start/queue/terminal，勿因观察到期重启。session56430/89727及其他旧句柄已结束勿重试。
+
+冻结ready：runs/hitab-node-study-ready-20261130，462源码/488payload；protocol d636d3c6868fba3e6d7760a42d1acda147b884008e622b76ce213d03d948812c，zip e445c11eab21f444d8aaf88abe46d4d4d026d7b116dc2b45a77a8ec8aea3f41c，launcher a4e82f2aa263c28950b47813f604c35538cea0bbd7d3e003fbaa7fe1d08c79d3。同新100train/92表，selected/目录控制catalog_only/精确nodes各400上限，总1200，共享一次修复、原32B+原Hi512 checkpoint64 3B，无warmup/训练/扩采/dev确认test/默认切换。
+
+实际服务器CPU通过488 SHA、5108 blocked官方身份/原fp/canonicalfp、完整官方train/dev隔离与固定哈希取题重算、100原样本重建、两模型全部文件和Hi适配器SHA、三组各100整表入口与100节点前缀真实消息/input_ids逐字核验。fixture超限不换题，不称模型正确率。execution/launch-observation.json及latest-observation.json含真实验收/活进程观察。源码未改变，807项主回归是冻结前CPU时点（800过7跳过），不是新GPU分数。 本轮额外实际重核本地462冻结源码和488payload全部SHA保持，execution/frozen-local-recheck.json；未读取中途准确率、未修改规则或另开GPU。
+
+launcher顺序selected run/verify→catalog_only run/verify→nodes run/verify；应等真实terminal hitab_left_node_three_replayed/exit0后再配对统计/完整下载SHA/本地300计划+300QA独立重放。scripts/report_hitab_nodes.py在冻结推理库之外准备，2统计反例测试已过，未实际运行；同源模型/失败100分母/400上限/真实重放计数/官方判分/节点实际执行与不重叠成本均显式检查，未知token保持null、名义多重比较CI不自动采用/训练。
+
+runs/archive-hitab-nodes-20261130.py和verify-hitab-nodes-local-20261130.py已语法检查，执行凭证execution/*entry-ready.json均executed=false，未把准备当完成。归档要求指定原协议、真三组终态和原PID退出、每组100重放、0自动训练/语义批准，禁止覆盖；本地验收需实际归档SHA。session56430/89727已结束，不再write_stdin。docs/hitab-node-pipeline-cpu-20261130.md追加完整冻结/服务器/启动记录。源码文档未再次推GitHub，四集历史独立与默认保持。
+
+
+## 2026-11-30 精确节点两阶段prepare/QA及新train100真实入口CPU预检完成（最新，无新GPU）
+
+新增tableqa/hitab_node_pipeline.py显式两阶段prepare/answer：catalog_only/nodes共用问题+列/左轴目录，节点按出现保存[cell,value,parent_index]而非按cell合并父边；首轮先投影、nodes可额外一个精确左路径，数据轮显示已提交当前原行/真实新协议历史。总8步、全题共享一次修复，2正常规划+QA、含修复至多4调用；不猜未见数值，不复活删行，无摘要/第五公开类型，不接默认或第四章。
+
+新QA完整重放新链并比对原子/公开链、trace、state_signature、evidence及调用/修复账本再构造原HiTab QA。相同证据QA逐字一致，引用缓存行/篡改预算不得绕过。来源/方法/协议绑定、参考私有标注隔离、失败保留。原始select_left_nodes/独立协议仍不注册默认core，但新的显式prepare现在能处理新参数，不能沿用旧“没有任何模型入口”说法；尚未真实加载模型运行。
+
+run_r2_training_pilot新增hitab-left-node-train-study-v1，仅Hi train100，selected复用原schema-first、catalog_only/nodes走新方法，各4次上限；source spec/protocol/state签名/实际消息和重放显式检查，旧模式预算不放宽。9新增接口测试，全回归807项800过7可选跳过，runs/hitab-node-runtime-full-tests-20261130.log。
+
+scripts/prepare_hitab_node_study.py认证官方raw和两实际tokenizer，整表排除all official dev（含已消费新dev100）、旧Hi512/4096训练研究、上轮两份CPU研究train100。5108 blocked记录，剩1149，按seed hitab-left-nodes-new-train-study-20261130身份hash固定新100/92表，不按题/参考/长度选择；samples d4729cf8710987a3eebdc13276c004e7339d6ca4e491aa3bb4d9a3d4f01096ea。
+
+runs/hitab-node-study-cpu-20261130实际预检：全列全行fixture selected首轮1516/0超、数据9306/66超；catalog_only首轮4330/1超、数据9267/66超；nodes首轮4521/1超、数据9399/68超；三组QA8779/63超且逐字相同。研究者按坐标选最长路径的nodes fixture数据3740/1超、QA1556/0超，100来源均执行，但不是模型选择/充分证据/准确率或救回题数。未来修复/真实QA预算未知，全部超限保留不换题。
+
+runtime-entry-verification.json实际认证100官方重建、512/4096来源及旧研究/消费dev哈希，实际批量pipeline再执行300整表计划/QA记录对+100节点前缀计划/QA记录对，所有消息hash逐字等于真实token预检；全是CPU替身，0新模型生成/训练/链批准。完整docs/hitab-node-pipeline-cpu-20261130.md。源码/文档未再次推GitHub。
+
+下一步准备三组同新train100的冻结/服务器CPU预检：selected、catalog_only、nodes，每臂最多400、总1200尝试，同原32B+原Hi512 checkpoint64 3B、一次共享修复，无warmup/训练/扩采/dev确认test或默认更换。尚无本候选freeze部署包/服务器预检/新GPU队列。旧3189819独立验证已结束勿重启，新dev100已消费不可再调参/训练/确认。四集历史独立与默认保持、整体目标未达。不要把旧806回归或CPU“3740/1超”当模型分数或无超限保证。
+
+
+## 2026-11-30 精确左轴训练表覆盖和独立CPU参数协议完成（最新，无新GPU）
+
+上一轮独立验证3189819已完整结束/跨机验收，33→38%、CI[-3,+13]仍初步，未切默认。当前无GPU队列，不重启任何旧队列。目标和四集历史独立成绩不变。
+
+scripts/audit_hitab_left_nodes.py认证官方2519 train表ID，按ID/原结构/非空cell-bag排除62 dev重叠，2457分母，2358结构/2357 cell-bag内容。画像只消费表级树/原格，不传题面/参考/模型输出。2122嵌套左轴、835同列祖先后代、1207不同父路径重复标签、1260至少两字符完整标签子串碰撞，均为结构覆盖不是错误/可改对题数。2122最深路径坐标CPU见证全部成功，原端点/状态保真；335非嵌套未演练嵌套路径。runs/hitab-left-node-train-audit-20261130保留全部cases/源SHA/指纹，0模型/QA/训练批准，不作为70%门槛。
+
+新增tableqa/hitab_node_protocol.py独立four-types-hitab-left-nodes-v1 CPU解析/执行：原Select_key_rows内mode left_nodes+node_cells，其余仍原四类转换；1–8步、严格字段、全块回滚/真实错误位置、路径列静态依赖、trace+node audit、往返编码一致。未修改默认core/operation_language注册表、未接模型，不增第五公开类型，不恢复摘要。已知train三步研究者协议链重放得r18及0.787/0.825，runs/hitab-node-protocol-cpu-20261130/witness.json，不冒充模型纠错。
+
+2画像+5协议新增测试；798全回归791过7可选跳过，runs/hitab-node-protocol-full-tests-20261130.log。docs/hitab-left-path-cpu-audit-20261130.md追加覆盖/限制/集成边界。代码文档未推GitHub。
+
+下一步接真实两阶段prepare/answer与新train来源CPU/token预检，尚无模型提示/输入冻结/服务器预检/新GPU包。不能直接用旧HiTab.plan_messages回放新节点历史（它按旧协议解码），也不能用旧answer_arm默认restored_rows（它调用旧run_plan拒绝新原子）；必须新方法显式重放真实前缀/终态并裁剪public_structure，再构造原QA消息，绑定公开来源/方法/全题共享一次修复。模型可在第一阶段只依据问题+列/左轴节点目录选择原四类参数，不猜未见数值；新目录/新节点能力的影响需有明确对照，不把额外调用算同成本。未来训练来源排除全部official dev（含已消费新dev100）及已研究train/QA训练表，先按身份固定再查长度，不按答案/长度挑支持题，失败保留。不要在本次新dev100叠加精确节点提示。
+
+
+## 2026-11-30 HiTab新dev独立验证完整结束：33→38%，区间跨0，保留初步候选（最新终态）
+
+原3189819/start1177612300已退出，terminal hitab_schema_validation_replayed/exit0，unix1796032256.094629，两组各100服务器真实重放完成；不要重启。本地完整694payload逐SHA保存，zip dfe78be78ee72b0348fe701ea8e990dafbaa4af7d8c12ae8a8b871605b8a0f76；本地200计划+200QA实际token/解码/消息/执行及官方计数全部复现，0新生成，未本地加载远程权重。session86407/91054/82400/71414均已结束；其他旧观察也勿再轮询。
+
+新dev100/100内容唯一表原33%、选列38%、+5pp，按原表配对95%CI[-3,+13]pp。点估计改善但区间跨0，只称初步改善，不称可靠提分。该来源不同于旧独立49%，不能写49→38、不能挑两套分数最大值拼成绩。四集历史独立Wiki45/Tab66/FeBLEU26.7498/Hi49保持，另列本次同源33/38；目标未达。
+
+prepared/QA60→80；尝试167/298（合465≤700）、响应131/286（合417）、修复7/20、上下文溢出36→12。候选98首投影/88实际删列。准备+独占QA模型后端秒869.98→1613.48（约+85%，不含加载/非在线e2e），token异常未知仍null。预算内64题33→29命中，超预算36题0→9，12改对/7改错；描述分组不能事后拼预算路由成“已验证更高成绩”。两组0个empty_result命中，不等于非空链都正确。
+
+execution/local-independent-replay、local-replay-work/paired-report及paired-cases、diagnostic-and-costs、budget-diagnostic-cases、decision均实际生成，原694归档不改，配对报告SHA e74681b653ca5b3dd0341fa2fb69399d1c6bc8a6760dea1c72e442b60e8b5414。docs/hitab-schema-validation-results-20261130.md完整记录。必要点估计条件满足，但先前train仅22%弱命中且0语义批准，不扩采/训练，也不自动切默认。当前无GPU队列；本轮新dev100已消费，今后必须整表/题ID/指纹排除，不用于训练、提示、权重选择或再次确认，不重跑旧确认/test。
+
+等待期间新增独立CPU原型tableqa/hitab_left_nodes.py，只按同一原左轴路径的精确节点单元格坐标选当前域原行，保留值/类型/lineage/次序，拒绝篡改/聚合/已交接/删除路径列，合法不匹配为空；跨不同路径不拼接。父节点自己行可能保留，不自动删祖先/小计/空行。未接core/operation_language/任何模型入口，不增第五类型，不改contains。7新增测试全回归791项784过7可选跳过，runs/hitab-left-nodes-cpu-full-tests-20261130.log。已知train研究者三见证女父女叶r18、男父男叶r9、跨分支空集，源状态signature保持；runs/hitab-left-nodes-cpu-20261130，0模型调用/训练批准。新模块不在本轮451冻结文件，已实际核对451与工作区保持，未影响独立验证。详docs/hitab-left-path-cpu-audit-20261130.md。一次临时见证误用snapshot方法在创建产物前失败，改按真实view/signature重做，不是运行管线错误。
+
+下一步只在训练侧检验精确节点的可推广覆盖和真实协议/入口，先CPU来源隔离/重放/提示预算，再据证据决定新的有界GPU；不把此CPU见证算提分，不在消费dev100叠提示。代码/文档尚未再次推GitHub。
+
+
+## 2026-11-30 独立验证候选42/100；训练表层级筛选边界CPU复核（最新）
+
+原3189819/start1177612300持续实际存活，最新unix1796031315.3285148，original100已真实重放100、selected42/100，仍selected/run，无terminal。只读观察session31397已按5分钟上限正常结束，不能再write_stdin31397；其到期不等于实验停止。下次直接核查原PID/start、queue、结果数和terminal，不重启，不改冻结方法/数据/预算。0额外GPU/训练，无新独立分数，四集独立与默认不变、目标未达。
+
+等待期间仅CPU复核已用train题446a814fd4cb13a68ae1ed90e7508b25：官方原表重建及原归档SHA通过；原链c0先eq females再eq65to74成空集，但c1/c11两年份度量都已保留。研究者使用原四类操作在c15左路径contains females再c0 eq65to74，真实执行留下r18，值0.787/0.825；不需要第五类型即可表达此实例。男性交叉反例contains males同时匹配males与females，得到r9+r18，符合字符串定义但不等于精确节点匹配；已知canonical JSON字面边界模式可手工得r9，仅格式依赖见证，不称通用API或模型能力。
+
+runs/hitab-left-path-capability-20261130/evidence.json保存三种CPU操作/trace/原细胞/源SHA，docs/hitab-left-path-cpu-audit-20261130.md解释限制。0真实生成/自动修复/链批准，非模型提分，不用该题作few-shot或训练，不混入正在运行的独立验证。后续若研究精确节点参数须独立协议/一般规则/新train来源，不修改通用contains，也不统一拦截合法空集。首个临时审计误用TableState.indices，在产物创建前失败；改按真实row_ids/rows重做，非执行器bug。
+
+
+## 2026-11-30 独立验证基线已真实重放100并接续候选（最新实际观察）
+
+原HiTab独立验证3189819/start1177612300持续实际存活，最新unix1796030607.9364002：original100/100且original/verification.records_replayed100，selected0，仍selected/run，无terminal。原launcher于1796030533.4930468自动接候选；此0为模型身份重核/加载期，不是失败。未看中途评分，不报告单臂分数，不修改方法/题目/预算或另开GPU。
+
+有界只读观察session5527已按“接selected即退出”正常结束，不能再write_stdin5527；观察结束不代表模型终态。恢复直接核查原PID/start、queue、selected结果数和terminal，严禁重启。session3376及其他旧句柄也均已结束。
+
+本轮额外完整复核本地冻结451源码文件及两臂proposal/source hash均保持，execution/frozen-local-recheck.json为实际证据。完整终态仍需原selected真实重放100、官方配对、归档SHA、本地200计划+200QA独立重放及成本诊断；已准备的归档/分析入口未提前运行。当前四集独立与默认不变，目标未达。
+
+
+## 2026-11-30 独立验证原队列继续；终态成本与归档工具已准备（最新观察）
+
+原HiTab独立验证3189819/start1177612300实际持续存活，最新unix1796030220.9669654，original61/100、selected0，仍original/run、无terminal。有界只读观察session3376已按5分钟上限正常结束；观察器结束不是实验终态，不再write_stdin3376，后续直接核查原PID/start/queue/terminal。配置、源码、题目、预算不改，0额外GPU任务，无中途准确率或默认更换。
+
+新增scripts/analyze_hitab_validation.py，只允许完整归档SHA与本地200计划+200QA真实重放通过后，输出不重叠准备+独占QA成本、既定3584阈值预算描述子组和空证据标记；不改评分/采用标准，不将空结果等同错误。替身烟测实际通过累计QA重复计数反例及未知token保持null，execution/cost-analysis-smoke.json；真实分析未运行，不能称新实验结果。
+
+runs/archive-hitab-schema-validation-20261130.py已语法检查，未执行；只允许原登记协议、真实hitab_schema_validation_replayed/exit0、原PID消失、两组100重放且evaluation_only、无训练审核文件后归档，禁止覆盖已有产物。execution/archive-entry-ready.json记录SHA和未执行状态。原远程冻结451源码/471payload未改。当前四集独立分数仍Wiki45/Tab66/FeBLEU26.7498/Hi49、目标未达。下文较旧计数仅历史。
+
+
+## 2026-11-30 HiTab新dev100一次独立验证已启动（最新实际观察）
+
+唯一新GPU目录/memory/tableqa/runs/hitab-schema-validation-v2-20261130，原PID3189819/start1177612300实际存活，最近unix1796029702.815063实际original3/100、selected0，仍original/run、无terminal；原进程/启动ticks持续匹配。恢复先核查此原进程/启动ticks/queue/terminal，不重启。上轮train三组3164803已终态并本地独立重放完毕，不再轮询或重启。
+
+本轮原方法/32B+原Hi512 checkpoint64适配器3B完全不变，只比较原方案与预选schema-selected，无全列第三候选；每题3/4调用上限、一次共享修复，合700，无warmup/训练/扩采/旧确认/test，不恢复摘要或第五动作。结果不用于继续调提示/选检查点。采用标准：独立主指标点估计提高且无确定性隔离/执行问题；区间跨0仅初步改善、下界>0才主张本次可靠收益。默认尚未变。
+
+新scripts/prepare_hitab_schema_validation.py：逐SHA认证原官方train/dev/表包，排除全部官方train整表ID/原结构/非空cell-bag，以及已登记旧开发/确认四清单身份和整表内容。选择函数只接收id/table_id/指纹，先固定seed hitab-schema-independent-new-dev-20261130，dev1671中955可选，固定100题/100内容唯一表，再测长度，不按答案/长度挑题、不打开test。samples a9a2afb13f2bdf073b504de5e07c73b60e5f530c6d946170fee53db13ea30bc0。原规划max5800/36超3584，整表QA替身5341/18超；选列目录1435/0超，保留全列替身规划5858/37超、QA逐字相同，非真实效果。
+
+run_r2_training_pilot新增显式独立validation方法，仅original/selected，旧训练方法仍只接train；评测不创建训练审核/扩采gate。新增2来源隔离反例和1实际分派测试；784回归777过7可选跳过，runs/hitab-schema-validation-full-tests-20261130.log。实际freeze.inputs两臂通过。首次准备用错已归档evaluation路径，在输出前失败，改为final-verified路径后完整重做，不换题/放宽隔离。
+
+最终ready-v2冻结451源码/471payload，protocol e9857a1e4ee1442779f2d72f333bc4580e96d9dafa6709109cc398e6b75894c1；zip cc4f24c516b2a4182eff31ec253b80ea4478c0b9aef49f0e829370ec3735c212。v1仅本地，v2追加blocked-identities使服务器可完整重算排除与哈希取题，样本/方法/消息未变；不运行v1。服务器471SHA、官方100重建、完整train/旧eval隔离选择、全模型及适配器身份、两组100真实CPU入口消息/token逐字核验实际通过。
+
+本地runs/hitab-schema-validation-execution-20261130/launch-observation.json含全部验收和实际活进程观察。launcher依次original run/verify→selected run/verify，终态应hitab_schema_validation_replayed/exit0，仍需官方配对统计、完整下载SHA和本地200计划+200QA独立重放。runs/verify-hitab-schema-validation-local-20261130.py已准备/语法检查，未执行，不把脚本存在当完成。docs/hitab-schema-independent-validation-20261130.md。目前无新独立分数，四集独立Wiki45/Tab66/FeBLEU26.7498/Hi49不变、整体目标未达，代码/文档未再次推GitHub。
+
+
+## 2026-11-30 HiTab三组完成并跨机验收：长表训练侧15→22%，独立成绩未变（最新终态）
+
+原3164803/start1177142157队列终态hitab_schema_three_replayed/exit0，unix1796028185.2715888，不重启；所有观察/重放session已结束。原完整表15%、全列控制12%、模型选列22%，新train100/81表全部在分母；按表配对选列对原+7pp/名义95%CI[1.90,12.90]，对全列+10pp/[3.92,16.83]，全列对原−3pp/[−6.86,0]。未多重校正、非新dev/独立成绩；研究排除长度筛选4096整表导致长表富集。默认及四集独立Wiki45/Tab66/FeBLEU26.7498/Hi49不变、目标未达。
+
+三组prepared27/25/45、尝试129/276/271（合676≤1100）、响应58/212/224（合494）、原上下文失败71/64/47、修复2/60/31。选列95首投影、86实际删列；全列91首投影0删列。准备+独占QA模型后端秒419.98/1370.41/1211.50，不含加载/非在线e2e，token因异常未知null。弱匹配不是训练语义批准，0链批准、不训练/扩采。
+
+8官方改对/1改错，7改对原超限；9条全做单root AI证据观察非人审/双审。特别446a814fd4cb13a68ae1ed90e7508b25连续同c0筛females和65to74成空集，QA猜2015碰巧匹配，不能批准；JoeWilson175人物/俱乐部总体仍待核实。唯一改错aircraft movements保留total54066却读international2217，是QA错读，不是删total。其余6个原超限改对的相关指标值/比较行在真实QA证据中。不能统一拦空集或按这9题叠提示，也不篡改官方评分。
+
+801payload下载逐SHA保持，zip f5cb511deb7493c769bee215040d48cf1aa188ee953b1b571c12a5057e6b6b49；execution/local-independent-replay实际300计划+300QA token/解码/消息/状态/官方计数完全复现，不本地加载远程权重。paired-report在local-replay-work旁路生成，原归档不改。新增scripts/report_hitab_schema.py及2反例测试，781回归774过7可选跳过，runs/hitab-schema-report-full-tests-20261130.log。docs/hitab-schema-study-results-20261130.md保存结论/成本/语义限制。源码/文档未再次推GitHub。
+
+下一步保持方法不变，准备未使用官方dev100的原方案vs选列一次独立验证，严格整表ID/原结构/内容指纹隔离训练与已研究/旧开发确认；不重跑旧确认或test、不按长度/答案换题，先冻结与CPU服务器验收。当前下一轮来源/包尚未准备，0新GPU队列，不把此训练侧+7当独立提分。下文运行中记录均历史。
+
+
+## 2026-11-30 HiTab新训练来源三组验证已启动（最新实际观察）
+
+GPU14独立目录/memory/tableqa/runs/hitab-schema-study-20261130，原队列PID3164803/start1177142157实际存活；最近original51/100、all_columns0、selected0，仍original/run，无terminal。恢复先核查原进程/启动ticks/queue/terminal，不重复启动或改冻结源码。原Tab五组3097735已完整结束勿重启。当前只有进度，没有新准确率。
+
+新增schema-first全列控制与三组批量run/verify显式入口。原组调用上限3/题，两阶段全列控制和模型选列各4/题，均共享一次修复、总1100；真实选列仍原四类操作，投影占8步中的1步，无摘要/第五动作/训练/默认变更。原32B+原Hi512 checkpoint64。779项回归772通过7可选跳过，runs/hitab-schema-study-final-tests-20261130.log。
+
+scripts/prepare_hitab_schema_study.py逐SHA认证官方train/dev/表包，排除原512/4096研究整表、已登记开发确认及全部官方dev整表的原结构/非空cell-bag指纹。固定hash新train100/81表，samples 29fcb60e404e7f2dba24cee5749c0da67aebfc8c0fcc4e493f74042e21f68fe1；v2加强dev内容别名隔离，v1的100/82仅历史CPU未运行。不是长度挑题，旧20预览均由512整表排除；不读test。剔除历史长度筛选4096来源导致长表富集，不能当普通dev泛化成绩。
+
+runs/hitab-schema-study-cpu-v2-20261130：原规划max7117/71超3584，原整表QA替身6597/67超；目录全列1775/0超、选列1753/0超；保留全列替身的数据规划7207/72超，QA与原逐字相同。只是CPU替身，真实模型可能删掉必要列，仍需正式生成和重放判定，不把目录短当准确率收益。
+
+runs/hitab-schema-study-ready-20261130冻结447源码、470payload，protocol795c7b3d2ec71eb3243fd0f74c16bcc66fea68fa284b2ee775bdbbf42d260cc0，zip d69b938c908a0eba222da3c51ad198f01828d9d4fafcfe067597f8766a4d95d5。服务器470SHA、官方100重建、两模型全文件及Hi适配器、三组100实际CPU入口消息/token逐字核验通过。首次系统Python3.8不支持Path.is_relative_to，在创建目标前退出；改用项目既定venv成功，未覆盖旧目录/放宽路径校验。一次只读观察审批超时未执行，按允许重试后成功，不是网络/GPU故障。
+
+本地execution/launch-observation.json保存实际部署/CPU预检/原进程/队列观察。launcher依次original run/verify→all_columns run/verify→selected run/verify，terminal hitab_schema_three_replayed仍需配对统计/完整下载SHA/本地独立重放，不等于已采用。四集独立Wiki45/Tab66/FeBLEU26.7498/Hi49不变，整体目标未达；本轮代码文档尚未推GitHub。docs/hitab-schema-first-cpu-20261130.md追加完整方案和边界。
+
+
+## 2026-11-30 HiTab表头先行两阶段CPU原型完成，未运行真实模型（最新）
+
+当前Tab五组已完整结束，不重启3097735。停止继续few-shot堆叠，转HiTab用户提出的先看表头方向。新增tableqa/hitab_schema_first.py独立入口：首轮只给问题/原列目录/轴标签/形状，不给数据行或标注；模型必须用一次Delete_unrelated_column选充分列，程序强制保留实际左轴列和两结构列，不固定top5/猜关键词。第二轮看所选列全部原行，生成剩余四类操作，再原HiTab QA。投影占8步中的1步，后续最多7；2次正常规划+QA及一次全题共享修复，总上限4。后续失败块回滚，已投影域不复活删除列；原合法合并锚点仍按Hi协议提供。无摘要/第五操作/训练批准/默认变更。
+
+scripts/preflight_hitab_schema_first.py认证Hi512训练池，固定身份hash取20来源（均已被原QA训练，仅CPU接口/长度演练），真实保留32B tokenizer逐文件SHA检查。最终runs/hitab-schema-first-cpu-v3-20261130：原完整输入max4081/6超3584，目录首轮max1134/0超；保留全列数据轮max4115/6超，研究者固定“左轴/结构+首个可选列”数据轮max3902/1超。不是模型选列、不是可答性/准确率或恢复5题证据，不能保证任意表不过限；未知真实QA/修复预算保留。v2补token身份，v3补完整父方法身份绑定，sources/messages/token与v2逐字不变，旧产物保留。
+
+6新增测试验证完整原行/来源/层级、必留列、共享名额、删列隔离、来源/标注隔离、上下文失败、8步总预算；全回归776项772通过4可选跳过（runs/hitab-schema-first-full-tests-20261130.log），父方法绑定增强后6相关测试再过。docs/hitab-schema-first-cpu-20261130.md。0真实生成/训练，尚无本候选GPU冻结/服务器预检/队列，四集独立和默认保持、整体目标未达。
+
+接下来在未用于当前研究的新train来源固定对照：原完整表/两阶段保留全列控制/两阶段模型选列，同原模型/Hi适配器，额外调用不能当同成本，先完成来源/消息/模型/预算冻结与服务器CPU核验，再真实采集和跨机重放；不得再拿旧开发13题或20训练预览题叠提示。源码/文档尚未再次推GitHub。
+
+## 2026-11-30 Few-shot阶段精确缓存诊断完成，完整阶段成绩仍未知（最新）
+
+五组原队列已完成，不重启。为区分规划/QA示例同时改变的混杂，本轮仅用已跨机验收缓存作离线反事实，0模型生成/训练。新tableqa/exact_message_cache.py按公开来源hash、QA模型/权重/适配器/解码身份、完整messages及实际input_ids匹配；冲突答案标未知，不按gold择缓存，不复用不同修复反馈后的回答。
+
+scripts/diagnose_fewshot_stage_cache.py先验500计划500QA凭证及原996payload SHA，再以原冻结源码重放计划重建QA消息、核验原3B tokenizer。最终runs/fewshot-stage-cache-v2-20261130：仅规划示例63命中/29缺失/8上游失败，已知正确52，完整100最坏/最好界限[52%,81%]；仅QA示例63命中/30缺失/7失败，已知正确51，界限[51%,81%]。不是准确率或CI，不把缺失填0，不把其他路径救回失败。两行匹配子集不保证相同，不直接相减。第一行子集原baseline/fewshot各51正确，新缓存52；第二行子集原52/50，新51；有选择子集不外推总体。冲突0，不证明仅规划示例有可靠增益。
+
+4新增严格缓存测试，全回归770项766通过4可选跳过，runs/fewshot-stage-cache-full-tests-20261130.log。docs/fewshot-stage-cache-20261130.md及cases/report/code-evidence齐全；v1保留。默认/四集独立成绩不变、整体目标未达，当前无GPU队列。不能用宽界限作采用理由或在同百题继续提示堆叠；后续阶段验证需另行固定来源和真实生成，不能把缓存当新模型效果。源码/文档尚未再次推GitHub。
+
+## 2026-11-30 TabFact五组全部结束并跨机验收，未获大幅提升（最新终态）
+
+原3097735/start1175825811已退出，terminal tabfact_five_verified/exit0；五组各100服务器verify及本地500计划+500QA真实token/解码/消息/执行/配对统计全部一致，不重启。全部观察session28544/34102及此前观察器已结束，不再轮询。最后原队列实际终态unix1796021658.459633。
+
+同train100/100表（全被QA4096见过）baseline75%、budget2 76%、fewshot72%、reflection77%、both73%。反思对同预算控制+1pp/按表95%CI[0,3]pp，非可靠改善；fewshot对baseline−3pp/[-9,3]、both对reflection−4pp/[-10,1]、both对baseline−2pp/[-8,4]。均名义区间，未多重校正。不采用fewshot/组合，不自动推广反思/扩采/训练，不在同百题继续叠提示；弱命中>=70不等于语义批准，gate仍awaiting_review，0链批准。四集独立Wiki45/Tab66/FeBLEU26.7498/Hi49及默认不变、目标未达。
+
+实际1149尝试/1144响应，各组203/210/202/268/266，均保留100分母和各1上下文溢出，token总成本因异常未知为null。prepared/QA完成93/94/92/94/92。反思58次（40不变/13替换/5失败回滚），组合57次（39/14/4），不将替换当纠错。模型后端秒1494.2080/1591.2473/1460.0188/2398.8326/2397.1772；用prep+独占QA累加，不含加载非在线e2e。反思对同预算多58调用/约50.75%后端时间，仅多1弱命中。
+
+execution/final-verified 996payload全SHA保持；zip SHA c6f0297c9052390381c9fda5cc90a7d3fc83c78e6b70b9f20399a9f2550c9299。local-independent-replay.json已实际通过，未本地加载远程权重。cost-and-failure-analysis、paired-answer-changes/diagnostic及semantic-observations均已实际生成，原报告不改。额外预算恢复2-12233235-1.html.csv:7不算反思独有；反思唯一改对1-2290097-4.html.csv:4从count国家行数改sum semifinalists，六国均3。fewshot4改对7改错，其中3题QA用户消息完全相同而仅系统示例不同，1改对2改错；单root AI观察，非人审/独立双审/链批准。
+
+docs/tabfact-five-results-20261130.md保存完整结果。当前没有新GPU队列；下一步优先指标角色/条件总体/QA提示迁移的离线证据，不继续同批示例或预算堆叠，不把已见train成绩冒充泛化。本轮结果/代码尚未再次推GitHub。下文全部本轮运行快照已过时。
+
+## 2026-11-30 最后组合组持续运行；成本统计独立脚本已验收（最新）
+
+原3097735/start1175825811持续实际存活，最新观察unix1796020849.54791，both67/100、仍run，无terminal；前四组100实际verify均已完成。只读观察session66096（此前98109/64564）已按约5分钟上限正常结束，不能再write_stdin；其结束不代表GPU终态，已另行SSH确认原PID/start实际存活且both67。后续直接核查原PID/queue/terminal，禁止重启。当前没有五组最终差值或新独立分数。
+
+新增本地runs/summarize-tabfact-five-costs-20261130.py，仅在原完整归档SHA及本地500计划+500QA独立重放通过后运行；prep.metrics加q.metrics.qa，避免父级重复累计，未知token保持null，单列plan/strategy_reflection/qa尝试与实际返回、反思决策和失败，时间明确不含加载/不是在线端到端。临时synthetic500记录烟测实际通过双计数反例与未知成本传播，证据execution/cost-analysis-smoke.json，0真实生成、不混入真实数据、未执行真实成本分析。另准备runs/diagnose-tabfact-five-pairs-20261130.py，仅在500计划及500QA独立重放后导出五项同题变化/改对改错/QA输入变化供审核，已语法检查但未实际运行。此脚本及上轮archive/verify均只为终态准备，远程冻结运行源码未改。
+
+四集独立成绩、默认和总目标保持；继续同一原队列，完成后按预置归档/下载SHA/独立重放/统计流程验收，不能把已准备脚本当完成。原5组预算1800不变，无新增实验/训练。
+
+## 2026-11-30 五组对照已进入最后组合组（最新实际观察）
+
+原3097735/start1175825811实际持续存活，baseline/budget2/fewshot/reflection各100全部生成且服务器真实verify各records_replayed100，实际尝试203/210/202/268。队列已于unix1796019149.585979进入both/run；最新unix1796019427.6554244组合9/100，真实子进程3135006占双A40约38478/34142MiB，尚无终态。未据中间分数选候选或改变冻结参数。恢复先查原PID/start、queue、both结果数和terminal，不重启。观察session69033已按“切both即退出”条件正常完成，不再轮询。
+
+本地runs/tabfact-five-execution-20261130/latest-observation.json保存实际凭证。已准备runs/archive-tabfact-five-20261130.py：必须原进程退出、原terminal tabfact_five_verified/exit0、五组verify100和原部署SHA保持才允许归档；尚未执行。runs/verify-tabfact-five-local-20261130.py已检查五组副本统计目录排除和语法，等待完整归档SHA，再实际重放500计划+500QA及配对统计；未运行、不冒充本地加载权重。
+
+当前只做原队列等待和最终验收准备，无新模型实验/提示/训练。五组最终比较和独立重放未完成，四集独立成绩及默认不变、整体目标未达。下文组合未开始/基线0均为旧快照。
+
+## 2026-11-30 TabFact五组训练侧真实队列已启动（最新，尚无分数）
+
+GPU14独立目录/memory/tableqa/runs/tabfact-five-20261130，原PID3097735/start1175825811已真实写launch-observation；最近实际仍存活、baseline/run、结果0（权重身份检查/加载前期，尚无GPU占用，不冒称生成完成）。恢复先核查原PID/start、queue及terminal，不重复启动、不改冻结代码。旧标题及其他队列均已结束，不恢复旧任务。
+
+本轮按用户反思/few-shot及继续任务授权，固定新Tab官方train100/100表，排除原开发/旧试采/CPU20预览来源整表指纹，220身份参与隔离、3938可选，以seed tabfact-five-strategy-train-20261130身份hash取题，不按题型/答案/分数/长度。所有100来源仍已被QA4096训练，只作训练侧策略筛选，不称泛化。五配置baseline/budget2/fewshot/reflection/both同来源/原32B+原Tab3B/checkpoint256；上限300/400/300/400/400，共1800尝试，额外预算不称成本相同。无warmup/权重训练/扩采/dev确认test/默认切换。五组首轮各1题超3584，原max3594/fewshot3820，保留超限失败，不截断换题。
+
+冻结runs/tabfact-five-ready-20261130，protocol acee0195f2037b92c84906095c7896436b98ee01fadafd3ec38a52ca2bb7a3d9；438源码配置、463部署payload，zip SHA3fa3d2b5de0f1f29285d2bec3c2f684cccc6c1b3564e8eff60418b67c3d52751，launcher SHA365170c92e183b949940e3410ef4d2674f39c18f7e7b090b1df4dbc5a1bb8553。新freeze/report/preflight脚本已包括在冻结源码；766回归762通过4可选跳过，runs/tabfact-five-full-tests-20261130.log。独立统计contract烟测只在临时目录，未混入真实结果。
+
+服务器CPU真实通过所有权重文件/原Tab适配器、此前认证官方4096 canonical池逐字SHA及100来源、五组500实际接口消息/tokenID逐字一致，预检0真实生成后才启动队列。预检PID3096157已成功退出，不重跑。runs/tabfact-five-execution-20261130保存授权/协议/启动/服务器部署与预检凭证。顺序每组run→真实verify，再report_tabfact_reflexion；预期terminal tabfact_five_verified/exit0，遇错停留现场不自动续跑。
+
+runs/verify-tabfact-five-local-20261130.py已准备/语法检查但未执行，等待最终完整归档SHA后副本重放500计划+500QA及配对统计；不得把准备当已通过或冒充本地权重加载。四集独立Wiki45/Tab66/FeBLEU26.7498/Hi49不变，目标仍未达。本轮代码/文档尚未再次推GitHub。
+
+## 2026-11-29 TabFact18漏判已逐题复核；独立反思/few-shot候选CPU闭环完成（最新）
+
+用户新要求马上加反馈重试/few-shot并检查18漏判。本轮完成所有18来源公开原表/原计划/QA逐题root单AI复核，非人审/独立双审/盲审；10计划或证据范围、3明确QA读出、5术语/标签待核实，只有5题显式逻辑词（only4/no1），并非全是not/except。runs/tabfact-false-negative-review-20261129的cases/reviews/summary完整、每条来源hash绑定；歧义保持原标签/评分，0开发题进入训练或示例。明确计划问题包括双主体/年份连续eq清空、先筛主体再求全域极值、丢比较总体、国家种类数误当最大组行数；QA清楚错读pick6=wr、April8全域最大、injured0。详docs/tabfact-reflexion-fewshot-20261129.md。
+
+新增tableqa/tabfact_reflexion.py为TabFact独立原four-types-v2/R2方法：原32B规划+原3BQA，无模型摘要、第五assert或DPO/S1S2批准。两条合成Gold示例（多年份in/全域极值）实际执行和独立原表标签计算，QA平衡1/0；真实题/参考不进入消息。baseline/budget2/fewshot/reflection/both五配置分别比较，名额1/2，最多全管线3/4调用；额外预算不伪装同成本。已有一次修复是基线，新增最多两次全题共享。现有warning或空执行结果至多触发一次复核，提供完整原表/原计划/机械风险，允许合法空集不变；非法替换回滚原有效链，仍扣共享名额；QA不重置预算。新pipeline和verify显式分派、来源/方法绑定/决策重放，旧方法上限不变。
+
+scripts/preflight_tabfact_reflexion.py从认证Tab4096池排除原dev/旧试采，seed tabfact-strategy-token-preview-20261129按身份hash取20题/20表；20均已被原QA4096训练，只作CPU接口/预算预览，不称泛化。五配置100题配置组合全部CPU替身，研究者手写合法空集演练；不是模型生成链/准确率。原/示例首轮实际tokenmax2515/2741、模拟复核2217、空证据QA206/365，均0超3584；不保证未来真实计划/QA/反馈都不过限。runs/tabfact-reflexion-preflight-20261129保存来源/消息与IDhash/方法/代码身份。尚无本候选GPU冻结/服务器预检/队列，0真实生成或训练，默认/四集独立成绩不变，目标未达。
+
+8新增测试，全回归766项762通过4可选跳过，runs/tabfact-reflexion-full-tests-20261129.log。接下来可按用户本轮算法方向和总体授权准备有边界的新训练侧GPU对照，但先完成独立源码/模型/来源/预算冻结和服务器CPU验收，不反复请求相同许可，不用18开发错题作few-shot/训练/新评分选择，不重启旧队列。候选代码/本轮文档尚未再次推GitHub。
+
+## 2026-11-29 用户指定先查格式/表头计数：400开发输出已离线重算，无提分（最新）
+
+本轮遵从先不跑大模型：0新模型调用/训练/GPU。新增response_format.py显式bounded-json-envelope-v1，只剥完整围栏/单对象数组，按引号栈补唯一容器后缀；拒绝多候选/重复键/未闭字符串/非有限/额外叙述/已知token截断补全。保留raw SHA/动作，不改答案内容/任务类型；旧默认解析器和冻结方法不改。没有强转Fe列表或改变官方匹配。
+
+scripts/audit_format_and_counts.py实际检查原开发四集400来源、349次QA（86/96/91/76），全部合法对象，无QA格式重试/清理动作，51原上游失败保留，0答案改变、0可仅靠清洗恢复的合法完整计划。tableqa/count_audit.py从各步实际输入域/by独立重算47个count（Wiki29/Tab17/Fe1/Hi0）全部一致；未发现表头计数bug，不改正确len(indices)或自动删“像表头”的数据行。原操作/状态完整重放、QA-prep hash绑定通过，312历史输入文件SHA保持。
+
+runs/format-count-audit-v2-20261129为最终复算，report/cases/input-sha及每集预测齐全；v1保留为历史，v2多了已知截断保护和可复现统计。原开发Wiki57→57、Tab77→77、Hi47→47、FeBLEU26.4432239800→同值，ROUGE同值；真正调用官方Wiki/Hi判分和固定SacreBLEU2.4.3、rouge-score0.1.2，未运行新正式test/确认或调标签。Wiki官方实际已将100/100.0/100.00匹配，不能再改评分“捡分”。metrics依赖仅在runs/format-recompute-metrics-runtime隔离安装，不改全局Python。
+
+Tab金标True51，成功预测True32/False64，4失败；TP31/TN46/FP1/FN18，失败金标各2，不支持“全猜True”前提。Fe成功91题预测/参考空白词中位数16/19，不能把低BLEU归咎废话多或直接强制Key:Value。下一步优先诊断Tab18漏判的条件/范围，已有一次反馈修复不再冒充新功能。32B规划+3BQA主线和四操作/无模型摘要不变，DPO/课程/新回退尚未启动。
+
+本轮另核对原表对照的检查点混杂：Tab保留checkpoint256原表80%，文档86来自另一检查点；Wiki保留checkpoint32原表46%对链57%。不得把不同权重并作证据删除因果，也不按金标在线择路。详docs/format-count-audit-20261129.md。10新增测试，全回归758项754通过4可选跳过，runs/format-count-v2-full-tests-20261129.log。当前独立Wiki45/Tab66/FeBLEU26.7498/Hi49不变、目标未达；本轮新增源码/文档尚未再次推GitHub。下文旧执行状态均非当前队列。
+
+## 2026-11-27 数值视图真实接口及新来源预检完成，不启动本候选GPU（最新）
+
+新增独立four-types-numeric-view-v1及numeric_view_pipeline真实prepare/answer：模型选四类操作和格式参数，底层执行/回滚/完整重放保留numeric_view_audit与原单元格；一次共享修复不重置，来源hash只绑public题表/标题/任务，参考不入消息，跨题/方法拒绝。旧v2/row-id/relative仍拒绝新字段，原提示常量/默认和第四章不变。core只对显式numeric_view原子分派，run_plan保存审计，thesis条件提示按新协议显示。run_r2_training_pilot增加numeric-view-train-pilot-v1显式分派和新字段真实重放检查，尚无服务器冻结/预检/新GPU。
+
+scripts/prepare_numeric_view_pair.py先排除原Wiki百题/当前QA512/relative100/title100/既有评测表身份及内容指纹，从1352可选train来源以seed numeric-view-new-train-pair-20261127固定100题/92表，不看题面/答案/格式/长度选题；blocked1112来源。runs/numeric-view-pair-cpu-20261127保留全部样本/cases/preflight。实际32B tokenizer首轮基线max3597/候选3961，两组均2超3584，失败候选保留不重选；200计划+200QA均CPU替身，真实生成0，源表/题目除协议标识外一致，whole-table fixture QA逐字相同，不代表后续真实计划QA等长。
+
+只有2个来源表部分匹配格式、0来源含整列单格式覆盖；不能断言无可用子域，但支持面有限且增加提示长度。本轮不为该候选启动GPU、不换种子挑支持题、不在这100题叠改提示。保留为备用能力，接下来优先更广泛的计划语义/证据问题。7新增闭环测试及全回归748项741通过7可选跳过，runs/numeric-view-runtime-full-tests-20261127.log，详docs/numeric-views-cpu-20261127.md。四集独立分数和默认不变、整体目标未达，当前代码尚未再次推送GitHub。下段尚无模型协议的说法为历史时点。
+
+## 2026-11-27 显式数值视图 CPU 候选完成，未接入模型（最新）
+
+上轮标题配对已完整结束且不采用，不重启1747863。检查确认km2/#10拒绝符合原strict-number契约，不能把日期/比分/多单位任意抽首数放行。新增tableqa/numeric_views.py独立execute_numeric_view：原四类操作中的sortby/filter/extreme可声明numeric_view=unit_suffix+字面unit或hash_rank；不增加第五动作、不换算/猜单位。临时数值键只在本算子内部，返回原值/r/c/lineage，记录完整字符跨度；并列保留、非法值回滚，只有显式is_number逐条检测，默认协议仍拒绝新字段。旧number、提示、默认和第四章不变，尚无真实模型入口/冻结GPU包。
+
+scripts/audit_numeric_views.py认证既有4096官方train池，只给profile传表；1126表ID按内容合并1125表，48表/54列存在匹配，20列被同一格式完整覆盖，491匹配单元格。runs/numeric-views-train-audit-20261127保留全部表cases/verification；不是可改对题数或语义合格率。两个已知train研究者手写CPU能力见证：LakeBafa数值极值、October7的#10保留，capability-witnesses.json；0模型生成，不能计为模型纠错/准确率。
+
+7新增边界测试，全回归741项734通过7可选跳过，runs/numeric-views-full-tests-20261127.log。docs/numeric-views-cpu-20261127.md。空证据可能是合法空集/零计数/否定题，未统一硬拦截。后续若推进需独立协议/真实调用与重放/未用于当前研究的新来源对照，不能只挑支持题，不混标题/relative、不在旧百题叠提示。当前0新GPU/训练，四集独立成绩不变、目标未达。本次CPU新增文件尚未推送GitHub。
+
+## 2026-11-27 标题配对已结束并跨机核验，不采用（最新终态）
+
+原GPU14标题v2 PID1747863/start1149686885已退出，terminal page_title_pair_verified、exit0；不要重启。新Wiki100官方train/94表原R2命中44→标题45%，+1pp，按原表配对95%CI[-5.15,+7.77]pp，6官方改对/5改错。两组均83 prepared/17上游失败保留，205实际调用和返回/22修复，各不超300，总410不超600。没有可靠改善，不采用、不扩采、不训练、不改默认，不在同100题继续叠提示。
+
+两组服务器各100真实重放通过；753payload归档下载逐SHA、本地200计划+200QA的tokenID/解码/消息/执行/官方配对报告完全一致，原字节保持。zip SHA861319388837a02a62ee64a7b33e24bc4733092f48ab8ae995e866c9f12e5ea3；runs/page-title-pair-v2-execution-20261127/final-verified、local-independent-replay.json。没有本地重新加载远程权重。验收副本目录原误写relative，执行前修为title并独立检查，未改服务器冻结源码或报告。旧观察session98710已随实际终态结束，不再轮询。
+
+逐题官方变化11条与100配对诊断已保存execution/paired-answer-changes.jsonl、paired-answer-diagnostic.json；单root AI离线分析，非独立双审/人审/链批准。51计划不同、29回答不同、8准备状态不同。nt11143标题帮助识别2008赛季并数出6失利；nt10165比较方向纠正为>14得到22；nt3963数值解析拒绝km2而文本排序碰巧命中，不准据此批准数值链。nt6578文本排序不能代替任期；nt4150无国籍证据；nt10534的is_number排除#10后真实QA空证据却答1。优先离线审计数值/单位/列类型与空证据QA，不能直接取首数字放行日期/比分/多单位，也不删失败分母。详见docs/page-title-pair-results-20261127.md。
+
+当前无新GPU队列，四集独立Wiki45/Tab66/FeBLEU26.7498/Hi49不变，整体目标未达。以下标题运行中快照均为历史。Git同步请求已在本轮之前完成到c09695a；本次新增终态文档尚未另行推送。
+
 ## 2026-11-27 标题v2进入后半程（最新实际观察，无新分数）
 
 原PID1747863/start1149686885持续实际存活，baseline100已重放，title50/100，仍run/title。当前有界只读观察session89873（最多10分钟，原进程终态即结束）尚在运行，可先write_stdin继续；观察器到期不代表实验终态，不重启模型。方案/源码/预算/输入均冻结未改，未开额外GPU任务。

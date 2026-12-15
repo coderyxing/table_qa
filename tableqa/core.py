@@ -317,6 +317,10 @@ def execute(state: TableState, op: dict, track_evidence: bool = True) -> TableSt
         raise ExecutionError("Cannot operate after answer")
     if s.abstracts_ready:
         raise ExecutionError('Cannot change the table after requesting row abstracts')
+    if 'numeric_view' in op:
+        # 只有显式带版本化参数的原子走新入口；旧纯数值逻辑逐字保持。
+        from .numeric_views import execute_numeric_atomic
+        return execute_numeric_atomic(state, op, evidence=track_evidence)[0]
     kind = op.get("op")
     required = reads(op)
     if not required <= set(s.columns):
@@ -566,13 +570,20 @@ def run_plan(state: TableState, operations: list[dict], dependency: bool = True,
     trace = []
     for index, op in enumerate(operations):
         before = state
+        numeric_audit = None
         try:
-            state = execute(state, op, evidence)
+            if 'numeric_view' in op:
+                from .numeric_views import execute_numeric_atomic
+                state, numeric_audit = execute_numeric_atomic(state, op, evidence=evidence)
+            else:
+                state = execute(state, op, evidence)
         except ExecutionError as exc:
             exc.operation_index = index
             raise
         step = {"operation": op, "before": before.view(), "after": state.view(),
                 "evidence": sorted(state.evidence)}
+        if numeric_audit is not None:
+            step['numeric_view_audit'] = numeric_audit
         if op.get('op') == 'derive':
             from .semantic_columns import extraction_audit
             spans = extraction_audit(before, op)

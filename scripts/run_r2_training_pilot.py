@@ -19,10 +19,33 @@ def inputs(root):
     p, samples = load(root/'proposal.json'), load(root/'samples.json')
     body = dict(p);expected = body.pop('proposal_hash')
     require(digest(body) == expected and digest(samples) == p['samples_hash'], 'Frozen train pilot differs')
-    require(set(p['groups']) <= {'wikitq', 'tabfact'} and p['groups'], 'Only isolated WikiTQ/TabFact train pilots supported')
+    is_hitab=p['method'] in {'hitab-schema-three-arm-train-pilot-v1','hitab-schema-independent-validation-v1','hitab-left-node-train-study-v1','hitab-protected-projection-train-study-v1'}
+    evaluation_only=p['method']=='hitab-schema-independent-validation-v1'
+    require((set(p['groups'])=={'hitab'} if is_hitab else set(p['groups']) <= {'wikitq', 'tabfact'} and p['groups']),
+            'Only explicitly registered isolated train datasets supported')
     require(Counter(s['dataset'] for s in samples) == {ds:100 for ds in p['groups']}
-            and all(s['split'] == 'train' for s in samples), 'Exactly100 train sources per dataset required')
-    require(p['max_new_calls'] == 3*len(samples), 'Shared call budget differs')
+            and all(s['split'] == ('validation' if evaluation_only else 'train') for s in samples),
+            'Exactly100 sources from the explicitly registered split required')
+    call_cap = attempt_limit(p)
+    if is_hitab:
+        from tableqa.hitab_schema_first import source_hash
+        prepare_one,answer_one,settings=pipeline(p,root)
+        from tableqa.hitab_pipeline import identity as base_identity
+        from tableqa.hitab_schema_first import identity as schema_identity
+        if p['method'] in {'hitab-left-node-train-study-v1','hitab-protected-projection-train-study-v1'}:
+            if p['method']=='hitab-protected-projection-train-study-v1':
+                from tableqa.hitab_protected_pipeline import identity as node_identity
+            else:
+                from tableqa.hitab_node_pipeline import identity as node_identity
+            expected=schema_identity(settings) if p['variant']=='selected' else node_identity(settings,p['variant'])
+        else:expected=base_identity(settings) if p['variant']=='original' else schema_identity(settings,p['variant'])
+        require(p['strategy_spec']==expected,'HiTab strategy identity changed')
+        for sample in samples:source_hash(sample)
+    if p['method']=='tabfact-reflexion-fewshot-train-pilot-v1':
+        _,_,strategy_cfg=pipeline(p,root)
+        require(set(p['groups'])=={'tabfact'},'Initial reflexion study is TabFact-only')
+        call_cap=strategy_cfg.max_repairs+2
+    require(p['max_new_calls'] == call_cap*len(samples), 'Shared call budget differs')
     require(set(p['models']['qa']) == set(p['groups'])
             and len({v['model'] for v in p['models']['qa'].values()}) == 1, 'Isolated QA model configs differ')
     source = Path(__file__).resolve().parents[1];manifest = load(root/'source/source-manifest.json')
@@ -52,6 +75,35 @@ def page_title_context(proposal, root):
 
 def pipeline(proposal, root=None):
     """每个冻结目录只选一种协议，不在采集过程中改提示或根据答案换路。"""
+    if proposal['method']=='hitab-protected-projection-train-study-v1':
+        require(set(proposal['groups'])=={'hitab'},'Protected projection study must be isolated')
+        variant=proposal['variant']
+        if variant=='selected':
+            from tableqa.hitab_schema_first import prepare as hp,answer as ha
+            return hp,ha,cfg()
+        require(variant in {'catalog_only','nodes'},'Unknown protected projection arm')
+        from tableqa.hitab_protected_pipeline import prepare as hp,answer as ha
+        return (lambda s,m,c:hp(s,m,c,variant),lambda s,p,m,c:ha(s,p,m,c,variant),cfg())
+    if proposal['method']=='hitab-left-node-train-study-v1':
+        require(set(proposal['groups'])=={'hitab'},'HiTab node study must be isolated')
+        variant=proposal['variant']
+        if variant=='selected':
+            from tableqa.hitab_schema_first import prepare as hp,answer as ha
+            return hp,ha,cfg()
+        require(variant in {'catalog_only','nodes'},'Unknown node-study arm')
+        from tableqa.hitab_node_pipeline import prepare as hp,answer as ha
+        return (lambda s,m,c:hp(s,m,c,variant),lambda s,p,m,c:ha(s,p,m,c,variant),cfg())
+    if proposal['method'] in {'hitab-schema-three-arm-train-pilot-v1','hitab-schema-independent-validation-v1'}:
+        variant=proposal['variant']
+        require(set(proposal['groups'])=={'hitab'},'HiTab study must be isolated')
+        if proposal['method']=='hitab-schema-independent-validation-v1':
+            require(variant in {'original','selected'},'Only preselected candidate and baseline may use validation')
+        if variant=='original':
+            from tableqa.hitab_pipeline import prepare as hp,answer as ha
+            return hp,ha,cfg()
+        require(variant in {'all_columns','selected'},'Unknown HiTab arm')
+        from tableqa.hitab_schema_first import prepare as hp,answer as ha
+        return (lambda s,m,c:hp(s,m,c,variant),lambda s,p,m,c:ha(s,p,m,c,variant),cfg())
     if proposal['method'] == 'r2-real-train-pilot-v1':
         return (lambda s,m,c: prepare(s,m,c,'R2'), lambda s,p,m,c: answer(s,p,m,c,'R2'), cfg())
     if proposal['method'] == 'explicit-rows-train-pilot-v1':
@@ -65,6 +117,15 @@ def pipeline(proposal, root=None):
         from tableqa.relative_rows import prepare as relative_prepare, answer as relative_answer
         from tableqa.operation_language import FOUR_TYPES_RELATIVE
         return relative_prepare, relative_answer, replace(cfg(), operation_protocol=FOUR_TYPES_RELATIVE)
+    if proposal['method'] == 'numeric-view-train-pilot-v1':
+        from tableqa.numeric_view_pipeline import prepare as numeric_prepare, answer as numeric_answer
+        from tableqa.operation_language import FOUR_TYPES_NUMERIC
+        return numeric_prepare, numeric_answer, replace(cfg(), operation_protocol=FOUR_TYPES_NUMERIC)
+    if proposal['method']=='tabfact-reflexion-fewshot-train-pilot-v1':
+        from tableqa.tabfact_reflexion import prepare as strategy_prepare, answer as strategy_answer, configuration
+        variant=proposal['variant'];settings=configuration(cfg(),variant)
+        return (lambda s,m,c:strategy_prepare(s,m,c,variant),
+                lambda s,p,m,c:strategy_answer(s,p,m,c,variant),settings)
     if proposal['method']=='wikitq-page-title-train-pilot-v1':
         from tableqa.wikitq_context import prepare as title_prepare, answer as title_answer, metadata_path
         metadata,registry,registry_path=page_title_context(proposal,root)
@@ -76,6 +137,19 @@ def pipeline(proposal, root=None):
         return (lambda s,m,c:title_prepare(s,m,c,raw(s),registry),
                 lambda s,p,m,c:title_answer(s,p,m,c,raw(s),registry),cfg())
     raise ValueError('Unknown frozen train-pilot method')
+
+
+def attempt_limit(proposal):
+    """新增两轮规划的名额显式登记，旧方法预算绝不被顺带放宽。"""
+    if proposal['method'] in {'hitab-left-node-train-study-v1','hitab-protected-projection-train-study-v1'}:
+        require(proposal['variant'] in {'selected','catalog_only','nodes'},'Unknown node-study arm')
+        return 4
+    if proposal['method'] in {'hitab-schema-three-arm-train-pilot-v1','hitab-schema-independent-validation-v1'}:
+        require(proposal['variant'] in {'original','all_columns','selected'},'Unknown HiTab arm')
+        return 3 if proposal['variant']=='original' else 4
+    if proposal['method']=='tabfact-reflexion-fewshot-train-pilot-v1':
+        return pipeline(proposal)[2].max_repairs+2
+    return 3
 
 
 def run(root):
@@ -100,7 +174,7 @@ def run(root):
                 continue
             plan = prepare_one(sample, teacher, settings)
             pred = answer_one(sample, plan, qa, settings)
-            require(len(plan['generation_trace'])+len(pred['generation_trace']) <= 3, 'Shared repair budget exceeded')
+            require(len(plan['generation_trace'])+len(pred['generation_trace']) <= attempt_limit(p), 'Shared repair budget exceeded')
             save(root/'results'/f'{i:03d}.json', {'sample_hash': digest(sample), 'preparation': plan, 'prediction': pred})
             save(root/'queue-status.json', {'phase': 'collecting_train_pilot', 'dataset': ds, 'completed': i+1, 'n': len(samples)})
         del qa;gc.collect()
@@ -127,7 +201,7 @@ def verify(root, official):
         row = load(root/'results'/f'{i:03d}.json');require(row['sample_hash'] == digest(sample), 'Source differs')
         old_p, old_q = row['preparation'], row['prediction']
         attempts = len(old_p['generation_trace'])+len(old_q['generation_trace'])
-        require(attempts <= 3, 'Shared repair budget differs')
+        require(attempts <= attempt_limit(p), 'Shared repair budget differs')
         total_attempts += attempts
         require(old_q['common_preparation_hash'] == digest(old_p), 'QA refers to another plan')
         for value, tok in [(old_p, teacher_tok), (old_q, qa_tok)]:
@@ -146,12 +220,34 @@ def verify(root, official):
         trace_equal(new_p['generation_trace'], old_p['generation_trace']);metric_equal(new_p['metrics'], old_p['metrics'])
         if p['method']=='wikitq-page-title-train-pilot-v1':
             stable_equal(new_p,old_p,['public_context_identity','public_context_protocol','page_title_provenance','method_hash'])
+        if p['method']=='numeric-view-train-pilot-v1':
+            stable_equal(new_p,old_p,['public_source_hash','method_hash','operation_protocol','operation_chain'])
+        if p['method']=='tabfact-reflexion-fewshot-train-pilot-v1':
+            stable_equal(new_p,old_p,['public_source_hash','method_hash','operation_chain'])
+            # 时间不能逐字重放，其余路由、警告、失败与事务决策必须一致。
+            require({k:v for k,v in new_p['strategy_reflection'].items() if k!='metrics'} ==
+                    {k:v for k,v in old_p['strategy_reflection'].items() if k!='metrics'},'Reflection decision differs')
+        if p['method'] in {'hitab-schema-three-arm-train-pilot-v1','hitab-schema-independent-validation-v1','hitab-left-node-train-study-v1','hitab-protected-projection-train-study-v1'}:
+            stable_equal(new_p,old_p,['public_source_hash','method_hash','variant','operation_chain'])
+            if p['method']=='hitab-left-node-train-study-v1':
+                stable_equal(new_p,old_p,['state_signature','operation_protocol'])
+            if p['method']=='hitab-protected-projection-train-study-v1' and p['variant']!='selected':
+                stable_equal(new_p,old_p,['state_signature','operation_protocol','requested_operation_chain',
+                    'projection_binding','first_stage_operation_count','inference_settings'])
         qa = Recorded(old_q['generation_trace'], qa_tok)
         new_q = answer_one(sample, new_p, qa, settings);qa.finished()
         stable_equal(new_q, old_q, ['status', 'answer', 'failure', 'failure_stage', 'initial_messages', 'method_hash'])
         trace_equal(new_q['generation_trace'], old_q['generation_trace']);metric_equal(new_q['metrics'], old_q['metrics'])
         if p['method']=='wikitq-page-title-train-pilot-v1':
             stable_equal(new_q,old_q,['public_context_identity','public_context_protocol'])
+        if p['method']=='numeric-view-train-pilot-v1':
+            stable_equal(new_q,old_q,['public_source_hash','operation_protocol'])
+        if p['method']=='tabfact-reflexion-fewshot-train-pilot-v1':
+            stable_equal(new_q,old_q,['public_source_hash','variant'])
+        if p['method'] in {'hitab-schema-three-arm-train-pilot-v1','hitab-schema-independent-validation-v1','hitab-left-node-train-study-v1','hitab-protected-projection-train-study-v1'}:
+            stable_equal(new_q,old_q,['public_source_hash','variant'])
+        if p['method']=='hitab-protected-projection-train-study-v1':
+            stable_equal(new_q,old_q,['method','operation_protocol'])
         rows.append(old_q)
     output = root/'weak-screen';require(not output.exists(), 'Preserve prior weak screen')
     output.mkdir()
@@ -174,8 +270,19 @@ def verify(root, official):
             scored = load(work/'official/scores.json')['scores']
             require([v['id'] for v in scored] == [s['id'] for s, q, i in chosen], 'Official score order differs')
             values = [v['score'] for v in scored]
+        elif ds=='hitab':
+            from tableqa.hitab_evaluation import OfficialHiTabScorer
+            scorer=OfficialHiTabScorer(official);scorer.verify_sources()
+            values=[scorer.score(q['answer'],s['reference'],status=q['status']) for s,q,i in chosen]
+            scorer.verify_sources();save(work/'official-scorer.json',scorer.protocol())
         else:
             values = [diagnostic_score(q, s) for s, q, i in chosen]
+        if p['method']=='hitab-schema-independent-validation-v1':
+            # 独立评测不产生训练审核清单、弱筛入库或扩采门槛记录。
+            write_jsonl(work/'official-scores.jsonl',[{'id':s['id'],'score':value} for (s,q,i),value in zip(chosen,values)])
+            groups[ds]={'attempted':100,'prepared':sum(load(root/'results'/f'{i:03d}.json')['preparation']['status']=='prepared' for s,q,i in chosen),
+                'weak_answer_matches':sum(values),'evaluation_only':True,'training_approved':False}
+            continue
         pending = 0;reviews = []
         for (sample, pred, i), value in zip(chosen, values):
             prep = load(root/'results'/f'{i:03d}.json')['preparation']
