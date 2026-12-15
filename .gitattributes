@@ -1,0 +1,2 @@
+# Keep Linux queue scripts executable after a Windows checkout and transfer.
+*.sh text eol=lf

@@ -7,6 +7,7 @@ from pathlib import Path
 from scripts.audit_fresh_budget import audit
 from scripts.verify_fresh_validation import ARMS, metrics
 from tableqa.data import read_jsonl, digest
+from tableqa.freeform_replay import same_freeform_report
 
 
 def recheck(root, dataset, official, policy):
@@ -32,7 +33,10 @@ def recheck(root, dataset, official, policy):
     if (triggers != report["triggers"] or failures != report["failed"]
             or digest(arms) != report["predictions"] or digest(report) != cost["verification"]):
         raise ValueError("Report or prediction mismatch")
-    if metrics(samples, arms, official) != report["results"]:
+    local = metrics(samples, arms, official)
+    matches = (same_freeform_report(local, report["results"])
+               if dataset == "fetaqa" else local == report["results"])
+    if not matches:
         raise ValueError("Metric replay mismatch")
     return dict(sha256=hashlib.sha256(raw).hexdigest(), cost=cost)
 

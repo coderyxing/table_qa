@@ -18,6 +18,11 @@ case "$1" in
         sha=033da35dc0d22f61c8db44c23beb64ae74e5b7c107c8159554eb0a2419f48ec0
         program=scripts.run_hitab_axis_support
         ;;
+    branches)
+        folder=tabfact-branches-9ca2fba9c435
+        sha=9ca2fba9c435945757e3662b9f8c42bec003a2e14b4357ed5a6be11f57f86700
+        program=scripts.run_tabfact_branches
+        ;;
     *) exit 2 ;;
 esac
 [[ $# -eq 2 && ( "$2" == check || "$2" == run ) ]] || exit 2
@@ -49,6 +54,11 @@ flock -n 9 || exit 75
     done
 )
 grep -Fxq '0 complete' axis-dev-v1/attempt-*/terminal.txt
+if [[ "$1" == branches ]]; then
+    for prior in empty-path-cc38a04d3850 parallel-26c750275137 axis-support-033da35dc0d2; do
+        grep -Fxq '0 complete' "$prior"/qa-attempt-*/terminal.txt
+    done
+fi
 cd "$folder"
 if grep -Fxq '0 complete' qa-attempt-*/terminal.txt 2>/dev/null; then
     echo "Already completed"
