@@ -17,10 +17,14 @@ from tableqa.paper_candidates import answer_candidate, plan_wikitq
 ARMS = ('baseline', 'candidate')
 
 
-def verify(inputs, results, output, dataset, policy, qa_tokenizer, teacher_tokenizer=None):
+def verify(inputs, results, output, dataset, policy, qa_tokenizer, teacher_tokenizer=None, limit=None):
     if not __debug__:
         raise ValueError('Replay requires Python with assertions enabled')
     samples, preparations, scopes = study_inputs(inputs, dataset)
+    if limit is not None:
+        if dataset != 'wikitq' or not 1 <= limit <= len(samples):
+            raise ValueError('An optional limit must select a nonempty WikiTQ prefix')
+        samples, preparations = samples[:limit], preparations[:limit]
     report = json.loads((results / 'report.json').read_text(encoding='utf-8'))
     predictions = read_jsonl(results / 'predictions.jsonl')
     plans_path = results / 'teacher-plans.jsonl'
@@ -87,13 +91,14 @@ def main():
     parser.add_argument('--policy', type=Path, default=Path('configs/retained_method_20261123.json'))
     parser.add_argument('--qa-tokenizer', required=True)
     parser.add_argument('--teacher-tokenizer')
+    parser.add_argument('--limit', type=int)
     args = parser.parse_args()
     from transformers import AutoTokenizer
     policy = json.loads(args.policy.read_text(encoding='utf-8'))
     qa = AutoTokenizer.from_pretrained(args.qa_tokenizer, local_files_only=True)
     teacher = (AutoTokenizer.from_pretrained(args.teacher_tokenizer, local_files_only=True)
                if args.teacher_tokenizer else None)
-    print(json.dumps(verify(args.inputs, args.results, args.output, args.dataset, policy, qa, teacher),
+    print(json.dumps(verify(args.inputs, args.results, args.output, args.dataset, policy, qa, teacher, args.limit),
                      ensure_ascii=False))
 
 

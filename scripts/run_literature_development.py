@@ -2,7 +2,6 @@
 
 import argparse
 from collections import Counter
-import gc
 import json
 import os
 from pathlib import Path
@@ -85,6 +84,8 @@ def main():
     parser.add_argument('--inputs', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--dataset', choices=DATASETS, required=True)
+    parser.add_argument('--wiki-phase', choices=('plan', 'answer'))
+    parser.add_argument('--limit', type=int)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--gpu', action='store_true')
     mode.add_argument('--tokenizer-only', action='store_true')
@@ -92,43 +93,81 @@ def main():
     dataset = args.dataset
     samples, preparations, declarations = study_inputs(args.inputs, dataset)
     policy = json.loads(Path('configs/retained_method_20261123.json').read_text(encoding='utf-8'))
+    if args.wiki_phase and (dataset != 'wikitq' or not args.gpu):
+        parser.error('--wiki-phase requires --dataset wikitq --gpu')
+    if dataset == 'wikitq' and args.gpu and not args.wiki_phase:
+        parser.error('Run WikiTQ with separate --wiki-phase plan and answer processes')
+    if args.limit is not None:
+        if not args.wiki_phase or not 1 <= args.limit <= len(samples):
+            parser.error('--limit must select a nonempty prefix of the frozen WikiTQ cohort')
+        samples = samples[:args.limit]
+        preparations = preparations[:args.limit]
     model_cfg = model_config_for(samples[0], 'answer', policy)
     adapter_identity = None
     model = tokenizer = None
     planned = []
-    if args.output.exists():
+    if args.output.exists() and not args.wiki_phase:
         raise ValueError('Preserve previous results. Choose a new output directory.')
-    args.output.mkdir(parents=True, exist_ok=False)
+    args.output.mkdir(parents=True, exist_ok=bool(args.wiki_phase))
+    pairs = []
     if args.gpu:
         import torch
         device = os.environ.get('CUDA_VISIBLE_DEVICES', '')
         if torch.cuda.device_count() != 1 or not device or ',' in device:
             raise ValueError('Expose exactly one CUDA device')
         adapter_identity = verify_qa_adapter(samples[0], policy)
-        if dataset == 'wikitq':
-            teacher = make_model(model_config_for(samples[0], 'prepare', policy))
-            with (args.output / 'teacher-plans.jsonl').open('x', encoding='utf-8') as traces:
-                for index, sample in enumerate(samples, 1):
-                    base_plan = prepare_selected(sample, teacher, cfg(), policy)
-                    candidate_plan = plan_wikitq(sample, teacher, cfg())
-                    planned.append((base_plan, candidate_plan))
-                    print(json.dumps({'id': sample['id'], 'baseline': base_plan, 'candidate': candidate_plan},
-                                     ensure_ascii=False), file=traces, flush=True)
-                    print(f'{dataset} plans {index}/{len(samples)}', flush=True)
-            del teacher
-            gc.collect()
-            torch.cuda.empty_cache()
-        model = make_model(model_cfg)
+        if args.wiki_phase:
+            binding = {'inputs': json.loads((args.inputs / 'manifest.json').read_text(encoding='utf-8'))['wikitq'],
+                       'policy': digest(policy)}
+            binding_path = args.output / 'run-binding.json'
+            if not binding_path.exists() and args.wiki_phase == 'plan':
+                binding_path.write_text(json.dumps(binding), encoding='utf-8')
+            if json.loads(binding_path.read_text(encoding='utf-8')) != binding:
+                raise ValueError('WikiTQ checkpoint inputs or model policy changed')
+            plans_path = args.output / 'teacher-plans.jsonl'
+            saved_plans = read_jsonl(plans_path) if plans_path.exists() else []
+            expected = [s['id'] for s in samples]
+            if [r['id'] for r in saved_plans] != expected[:len(saved_plans)]:
+                raise ValueError('WikiTQ plans do not match the requested frozen prefix')
+            if args.wiki_phase == 'plan':
+                if len(saved_plans) < len(samples):
+                    teacher = make_model(model_config_for(samples[0], 'prepare', policy))
+                    with plans_path.open('a', encoding='utf-8') as traces:
+                        for index, sample in enumerate(samples[len(saved_plans):], len(saved_plans) + 1):
+                            row = {'id': sample['id'], 'baseline': prepare_selected(sample, teacher, cfg(), policy),
+                                   'candidate': plan_wikitq(sample, teacher, cfg())}
+                            print(json.dumps(row, ensure_ascii=False), file=traces, flush=True)
+                            os.fsync(traces.fileno())
+                            print(f'wikitq plans {index}/{len(samples)}', flush=True)
+                return
+            if len(saved_plans) != len(samples):
+                raise ValueError('Complete the requested teacher plans before loading the answer model')
+            planned = [(r['baseline'], r['candidate']) for r in saved_plans]
+            predictions_path = args.output / 'predictions.jsonl'
+            if predictions_path.exists():
+                pairs = [(r['baseline'], r['candidate']) for r in read_jsonl(predictions_path)]
+                for arm in (0, 1):
+                    if [(pair[arm]['dataset'], pair[arm]['id']) for pair in pairs] != [
+                        ('wikitq', sample_id) for sample_id in expected[:len(pairs)]
+                    ]:
+                        raise ValueError('WikiTQ answers do not match the requested frozen prefix')
+        if len(pairs) < len(samples):
+            model = make_model(model_cfg)
     if args.tokenizer_only:
         from transformers import AutoTokenizer
         tokenizer = AutoTokenizer.from_pretrained(model_cfg['model'], local_files_only=True)
         if dataset == 'wikitq':
             model_cfg = model_config_for(samples[0], 'prepare', policy)
             tokenizer = AutoTokenizer.from_pretrained(model_cfg['model'], local_files_only=True)
-    pairs, rows = [], []
+    rows = []
+    saved_count = len(pairs)
     for index, (sample, prep) in enumerate(zip(samples, preparations)):
         base_prep, candidate_prep = planned[index] if planned else (prep, prep)
-        base, candidate = answer_pair(sample, base_prep, candidate_prep, declarations.get(sample['id']), model, policy)
+        if index < saved_count:
+            base, candidate = pairs[index]
+        else:
+            base, candidate = answer_pair(sample, base_prep, candidate_prep, declarations.get(sample['id']), model, policy)
+            pairs.append((base, candidate))
         lengths = []
         pair_messages = [r['initial_messages'] for r in (base, candidate)]
         if dataset == 'wikitq' and not args.gpu:
@@ -145,8 +184,7 @@ def main():
                      'baseline_failure': base['failure'], 'candidate_failure': candidate['failure'],
                      'same_prompt': pair_messages[0] == pair_messages[1], 'lengths': lengths,
                      'wiki_hints': column_hints(sample) if dataset == 'wikitq' else None})
-        pairs.append((base, candidate))
-        if args.gpu:
+        if args.gpu and index >= saved_count:
             with (args.output / 'predictions.jsonl').open('a', encoding='utf-8') as results:
                 print(json.dumps({'baseline': base, 'candidate': candidate}, ensure_ascii=False), file=results)
             print(f'{dataset} {index + 1}/{len(samples)}', flush=True)
