@@ -1,0 +1,77 @@
+"""Account for HiTab pilot changes on the 18 exposed development questions."""
+import argparse
+import json
+from pathlib import Path
+
+from scripts.audit_fresh_budget import charge, check_prompt
+from scripts.run_hitab_axis_pilot import cohort, checkpoint, digest, OfficialHiTabScorer
+from tableqa.clustered import paired_accuracy
+
+
+def totals():
+    return dict(generations=0, input_tokens=0, output_tokens=0, overflow=0)
+
+
+def audit(root, scored=None):
+    policy = json.loads(Path("configs/retained_method_20261123.json").read_bytes())
+    rows, adapter = cohort(root, policy)
+    key = digest(["axis-pilot-v1", rows, policy, adapter])
+    if key != "e43ab721e1d7bdb3872a83488c7d4d08a9d7c96441afecb3f0bc08d71b42324d":
+        raise ValueError("Unexpected cohort binding")
+    scorer = OfficialHiTabScorer(root / "inputs/hitab/official")
+    costs = {name: totals() for name in ("control_qa", "teacher", "candidate_qa")}
+    samples, control, candidate, details = [], [], [], []
+    folder = root / "hitab-axis-pilot-v1"
+
+    def missing():
+        raise ValueError("Missing checkpoint")
+
+    for i, (s, spec, old, exposed) in enumerate(rows):
+        if not exposed:
+            continue
+        samples.append(s)
+        charge(costs["control_qa"], old)
+        control.append(scorer.score(old["answer"], s["reference"], status=old["status"]))
+        if scored is None:
+            continue
+        plan = checkpoint(folder / f"plan-{i}.json", digest([key, i]), missing)
+        new = checkpoint(folder / f"answer-{i}.json", digest([key, i, plan]), missing)
+        check_prompt(plan, dict(id=s["id"], runs=spec["lengths"]["runs"],
+                                runs_hash=spec["prompt_hashes"]["runs"]), "runs", 3584)
+        charge(costs["teacher"], plan)
+        charge(costs["candidate_qa"], new)
+        fallback = plan["status"] == "failed"
+        if new["id"] != s["id"] or (fallback and new.get("failed_plan") != digest(plan)):
+            raise ValueError("Unbound answer")
+        candidate.append(scorer.score(new["answer"], s["reference"], status=new["status"]))
+        details.append(dict(id=s["id"], fallback=fallback, control=control[-1],
+                            candidate=candidate[-1], qa_failed=new["status"] != "ok"))
+    if len(samples) != 18 or sum(control) != 8:
+        raise ValueError("Control drift")
+    if scored is None:
+        return dict(exposed=len(samples), correct=sum(control), control_qa=costs["control_qa"])
+    if scored["binding"] != key or scored["phase"] != "score" or len(scored["details"]) != 100:
+        raise ValueError("Expected a verified score report")
+    by_id = {d["id"]: d for d in details}
+    for (s, _, old, exposed), row in zip(rows, scored["details"], strict=True):
+        base = scorer.score(old["answer"], s["reference"], status=old["status"])
+        expected = by_id[s["id"]]["candidate"] if exposed else base
+        if row != dict(id=s["id"], eligible=exposed, control=base, candidate=expected):
+            raise ValueError("Paired score mismatch")
+    groups = {}
+    for fallback in (False, True):
+        group = [d for d in details if d["fallback"] == fallback]
+        groups["fallback" if fallback else "prepared"] = dict(
+            n=len(group), wins=sum(d["candidate"] > d["control"] for d in group),
+            losses=sum(d["candidate"] < d["control"] for d in group))
+    return dict(exposed=paired_accuracy(samples, control, candidate), costs=costs,
+                groups=groups, details=details, diagnostic_only=True)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("root", type=Path)
+    parser.add_argument("--score-report", type=Path)
+    args = parser.parse_args()
+    report = json.loads(args.score_report.read_bytes()) if args.score_report else None
+    print(json.dumps(audit(args.root, report), indent=2))

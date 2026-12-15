@@ -317,3 +317,7 @@ scripts/audit_mention_witnesses.py 复核 400 条历史轨迹及首轮回答输�
 ### WikiTQ 类型化读出回放
 
 scripts/audit_typed_readout.py 在历史迁移集重放已保存规划，对明确询问时长或具体场地日期且操作结构匹配的题，直接从排序后的原行读取单元格。原 WTQ v1.0.2 评分器重算两组各 100 题，矩阵回退 50 分，增加读出后 53 分。97 条原预测逐字段不变。两道时长题及一道日期题由错转对，来自 38 张表中的两张表。含拼写错误的 how long os 未触发。按表配对描述性区间为 0 至 +7.41 个百分点。已看过这些开发轨迹再设计规则，不能当作独立验证结果，也未证明模型权重能力提升。归档在 typed-order-readout-v1/report.json。
+
+### WikiTQ 日期与时长规则的第二批回放
+
+固定原有读数规则，在另外 100 张历史开发表上运行 `python -m scripts.audit_typed_readout --development`。两批题号、表 ID 和完整表内容摘要均无交集，父轨迹摘要与归档一致。对照和候选的预测摘要相同，官方评分均为 62/100。规则触发 0 次，无法估计触发后的准确率。此前 50→53 的结果只描述第一批事后诊断，暂不纳入默认流程。本次未接触正在运行的新样本。结果见 `runs/literature-development-20261210/typed-order-readout-dev-v1/report.json`。

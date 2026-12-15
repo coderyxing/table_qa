@@ -41,6 +41,27 @@ def read_cell(s, plan):
 def audit(root, output):
     cases = load_cases(root/"transfer-retained","wikitq")
     archive = root/"transfer-retained/wikitq"
+    return replay_cases(cases, archive, output)
+
+
+def audit_development(root, output):
+    from scripts.run_literature_development import study_inputs
+
+    samples, _, _ = study_inputs(root/"inputs", "wikitq")
+    source = root/"wiki-retry-20261211/verified-download/result"
+    plans, predictions = (
+        [row["baseline"] for row in read_jsonl(source/name)]
+        for name in ("teacher-plans.jsonl", "predictions.jsonl")
+    )
+    previous = read_jsonl(root/"typed-order-readout-v1/samples.jsonl")
+    for key in ("id", "table_id", "table"):
+        if {digest(s[key]) for s in previous} & {digest(s[key]) for s in samples}:
+            raise ValueError(f"Overlapping {key}")
+    cases = list(zip(samples, plans, predictions, strict=True))
+    return replay_cases(cases, root/"matrix-recovery-archive/wikitq", output)
+
+
+def replay_cases(cases, archive, output):
     samples = [s for s,_,_ in cases]
     original = read_jsonl(archive/"candidate/predictions.jsonl")
     if digest(cases) != json.loads((archive/"report.json").read_bytes())["cases_hash"] or len(cases)!=100:
@@ -72,4 +93,11 @@ def audit(root, output):
 
 if __name__ == "__main__":
     root = Path("runs/literature-development-20261210")
-    print(audit(root,root/"typed-order-readout-v1"))
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--development", action="store_true")
+    args = parser.parse_args()
+    if args.development:
+        print(audit_development(root, root/"typed-order-readout-dev-v1"))
+    else:
+        print(audit(root,root/"typed-order-readout-v1"))
