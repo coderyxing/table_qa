@@ -75,6 +75,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
     from transformers import AutoTokenizer
     config = json.loads(Path("configs/retained_method_20261123.json").read_bytes())
-    path = ("runs/hitab-extension-20261117/qa-tokenizer" if args.phase == "fixture"
+    local = Path("runs/hitab-extension-20261117/qa-tokenizer")
+    path = (local if args.phase == "fixture" and local.is_dir()
             else config["qa_models"]["fetaqa"]["model"])
     print(json.dumps(run(args.root, args.phase, AutoTokenizer.from_pretrained(path, local_files_only=True))))
