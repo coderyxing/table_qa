@@ -8,7 +8,7 @@ from tableqa.data import read_jsonl, digest
 from tableqa.numeric_feedback import prepare
 
 
-def audit(samples, plans, prompts=None):
+def audit(samples, plans, prompts=None, *, distinguish_operands=False):
     policy = json.loads(Path("configs/retained_method_20261123.json").read_text(encoding="utf8"))
     rows = []
     for sample, plan in zip(samples, plans, strict=True):
@@ -20,7 +20,7 @@ def audit(samples, plans, prompts=None):
         if first["accepted"] or not first["response"]:
             raise ValueError("Unexpected initial call")
         model = ReplayModel([first["response"]["text"], PLAN_FIXTURE])
-        result = prepare(sample, model, cfg())
+        result = prepare(sample, model, cfg(), distinguish_operands=distinguish_operands)
         start, end = result["generation_trace"]
         base = prepare_selected(sample, ReplayModel([first["response"]["text"], PLAN_FIXTURE]), cfg(), policy)
         baseline, control = base["generation_trace"]
@@ -36,7 +36,7 @@ def audit(samples, plans, prompts=None):
             raise ValueError("Evidence, repair budget or fixture changed")
         changed = a != b
         compact_plan = prepare(sample, ReplayModel([first["response"]["text"], PLAN_FIXTURE]),
-                               cfg(), compact=True)
+                               cfg(), compact=True, distinguish_operands=distinguish_operands)
         compact_messages = compact_plan["generation_trace"][1]["messages"]
         if (compact_messages[0] != end["messages"][0]
                 or json.loads(compact_messages[1]["content"]) != json.loads(end["messages"][1]["content"])
@@ -47,7 +47,7 @@ def audit(samples, plans, prompts=None):
         if changed and (not numeric or "block_step" not in b):
             raise ValueError("Unexpected feedback alteration")
         rows.append(dict(id=sample["id"], numeric=numeric, changed=changed,
-                         context={k:b[k] for k in ("block_step","action","column","form") if k in b},
+                         context={k:b[k] for k in ("block_step","action","column","form","invalid_operand") if k in b},
                          historical_system_match=first["messages"][0] == start["messages"][0],
                          historical_error_match=start["error"] == first["error"],
                          before=digest(control["messages"]), after=digest(end["messages"]),

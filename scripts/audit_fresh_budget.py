@@ -37,6 +37,25 @@ def classify(plan, predictions, spec, summary):
     return kind, direct_over
 
 
+def charge(totals, record):
+    """Count actual generation responses. Never count the direct arm's fixture plan."""
+    for call in record["generation_trace"]:
+        response = call["response"]
+        if response is None:
+            if not str(call.get("error")).startswith("ContextLimitError:"):
+                raise ValueError("Unknown cost for interrupted generation")
+            totals["overflow"] += 1
+            continue
+        if response["backend"] != "local" or response["cache_hit"]:
+            raise ValueError("Expected uncached local response")
+        totals["generations"] += 1
+        for key in ("input_tokens", "output_tokens"):
+            count = response[key]
+            if type(count) is not int or count <= 0:
+                raise ValueError("Missing measured token count")
+            totals[key] += count
+
+
 def audit(root, ds, policy):
     raw = (root / "first-turn-budget.json").read_bytes()
     if hashlib.sha256(raw).hexdigest() != BUDGET_SHA:
@@ -50,6 +69,8 @@ def audit(root, ds, policy):
             and policy["qa_adapter_hashes"][ds] == budget["adapter"]):
         raise ValueError("Verification binding changed")
     groups = {}
+    costs = {a: dict(generations=0, input_tokens=0, output_tokens=0, overflow=0)
+             for a in ("teacher", *ARMS)}
     arms = {a: [] for a in ARMS}
     scores = report["results"].get("scores")
     folder = root / "results" / ds
@@ -60,18 +81,28 @@ def audit(root, ds, policy):
         plan = checkpoint(folder / f"plan-{i}.json", key, missing)
         pred = checkpoint(folder / f"answer-{i}.json", digest([key, plan]), missing)
         kind, direct_over = classify(plan, pred, spec, budget["summary"])
+        if plan["status"] == "failed" and pred["original"]["generation_trace"]:
+            raise ValueError("Unexpected original QA on failed plan")
+        charge(costs["teacher"], plan)
         group = groups.setdefault(kind, {"ids": [], "direct_overflow": 0,
                                          "failures": dict.fromkeys(ARMS, 0)})
         group["ids"].append(sample["id"])
         group["direct_overflow"] += int(direct_over)
         for arm in ARMS:
+            charge(costs[arm], pred[arm])
             arms[arm].append(pred[arm])
             group["failures"][arm] += int(pred[arm]["status"] != "ok")
             if scores is not None:
                 group.setdefault("correct", dict.fromkeys(ARMS, 0))[arm] += scores[arm][i]
     if digest(arms) != report["predictions"]:
         raise ValueError("Prediction binding changed")
-    return dict(dataset=ds, verification=digest(report), groups=groups)
+    # The two chain arms share the teacher and all successful-plan QA.
+    standalone = {arm: {k: v + (0 if arm == "direct" else costs["teacher"][k])
+                        for k,v in costs[arm].items()} for arm in ARMS}
+    actual = {k: standalone["improved"][k] + standalone["direct"][k] for k in costs["teacher"]}
+    return dict(dataset=ds, verification=digest(report), groups=groups,
+                teacher=costs["teacher"], qa={a: costs[a] for a in ARMS},
+                standalone=standalone, actual=actual)
 
 
 if __name__ == "__main__":

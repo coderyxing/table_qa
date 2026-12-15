@@ -10,7 +10,7 @@ from tableqa.data import digest, read_jsonl
 from tableqa.hitab_serialization import dump
 
 
-def export(root, destination):
+def export(root, destination, *, operands=False):
     from scripts.check_numeric_feedback import audit
     pairs = {}
     saved = json.loads((root/"numeric-feedback-replay-v3.json").read_bytes())
@@ -23,6 +23,17 @@ def export(root, destination):
         pairs[name] = []
         if audit(read_jsonl(folder/"samples.jsonl"), plans, pairs[name]) != expected:
             raise ValueError("Frozen replay mismatch")
+        if operands:
+            revised = []
+            rows = audit(read_jsonl(folder/"samples.jsonl"), plans, revised, distinguish_operands=True)
+            for old, new in zip(expected, rows, strict=True):
+                if old["before"] != new["before"] or old["id"] != new["id"]:
+                    raise ValueError("Unmatched control")
+                if old != new and new["context"].get("invalid_operand") != "filter_literal":
+                    raise ValueError("Unexpected change outside filter literals")
+                if old != new:
+                    print(name, new["id"], new["context"])
+            pairs[name] = revised
     with gzip.open(destination, "xt", encoding="utf8") as f:
         json.dump(pairs, f, ensure_ascii=False)
 
@@ -60,8 +71,11 @@ def measure(source, output):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("action",choices=["export","measure"])
+    parser.add_argument("action",choices=["export","export-operands","measure"])
     parser.add_argument("source",type=Path)
     parser.add_argument("destination",type=Path)
     args = parser.parse_args()
-    (export if args.action=="export" else measure)(args.source,args.destination)
+    if args.action == "measure":
+        measure(args.source, args.destination)
+    else:
+        export(args.source, args.destination, operands=args.action == "export-operands")
