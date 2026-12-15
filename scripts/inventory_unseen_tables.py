@@ -12,23 +12,62 @@ def keys(s):
     return result
 
 
-def inventory(root):
+def historical_keys(root):
     prior, sources = set(), {}
-    for path in sorted(root.rglob('*samples.jsonl')):
-        if path.name not in {'samples.jsonl','evaluation-samples.jsonl','source-samples.jsonl'}:
+    for path in sorted(root.rglob('*.jsonl')):
+        if path.parent.name == 'data' and path.parent.parent.name == 'raw' and path.name in ('dev_samples.jsonl', 'train_samples.jsonl'):
+            continue
+        if not path.name.endswith(('samples.jsonl', 'predictions.jsonl', 'cases.jsonl',
+                                   'preparations.jsonl', 'baseline.jsonl', 'candidate.jsonl',
+                                   'validation.jsonl', 'records.jsonl')):
             continue
         records = set()
         with path.open(encoding='utf-8-sig') as stream:
             for line in stream:
                 if not line.strip():
                     continue
-                s = json.loads(line)
-                if (s.get('split') in ('validation','dev') and s.get('table_id')
-                        and isinstance(s.get('table'),dict) and 'headers' in s['table']):
-                    records.update(keys(s))
+                item = json.loads(line)
+                for s in (item, item.get('sample')):
+                    if not isinstance(s, dict):
+                        continue
+                    if s.get('table_id'):
+                        records.add(('id', str(s['table_id'])))
+                    if s.get('id') is not None:
+                        records.add(('question:' + (s.get('dataset') or '*'), str(s['id'])))
+                    if (s.get('table_id') and isinstance(s.get('table'), dict)
+                            and 'headers' in s['table'] and 'rows' in s['table']):
+                        records.update(keys(s))
         if records:
             sources[str(path)] = digest(sorted(records))
             prior.update(records)
+    return prior, sources
+
+
+def select(pool, ds, train, prior):
+    rows = []
+    excluded = set(train) | prior
+    for s in pool:
+        if s['dataset'] != ds or s['split'] != 'validation':
+            raise ValueError('Unexpected candidate split')
+        k = keys(s)
+        uid = str(s['id'])
+        if ('question:' + ds, uid) in prior or ('question:*', uid) in prior:
+            excluded.update(k)
+        rows.append((uid, s['table_id'], k))
+    distinct, ids, selected = set(), [], []
+    for uid, tid, k in sorted(rows, key=lambda row: digest(['fresh-v1', ds, row[1], row[0]])):
+        if not k.isdisjoint(excluded):
+            continue
+        ids.append(uid)
+        if k.isdisjoint(distinct):
+            selected.append(dict(id=uid, table_id=tid))
+            distinct.update(k)
+    return dict(questions=len(ids), distinct_tables=len(selected), pool_digest=digest(sorted(ids)),
+                selected=selected[:100], selected_digest=digest(selected[:100]))
+
+
+def inventory(root):
+    prior, sources = historical_keys(root)
     ext = root/'chapter3-representation-extensions-20261112'
     wiki = root/'chapter3-accuracy-20261112/wikitq-complete'
     def wiki_split(name, split):
@@ -54,23 +93,14 @@ def inventory(root):
             pool = wiki_split('dev','validation')
         else:
             pool = read_jsonl(ext/f'{ds}-candidates.jsonl')
-        ids, eligible, distinct = [], [], set()
-        for s in pool:
-            if s['dataset'] != ds or s['split'] != 'validation':
-                raise ValueError('Unexpected candidate split')
-            k = keys(s)
-            if not k.isdisjoint(train) or not k.isdisjoint(prior):
-                continue
-            ids.append(s['id'])
-            if k.isdisjoint(distinct):
-                eligible.append(s['table_id'])
-                distinct.update(k)
-        counts[ds] = dict(questions=len(ids),distinct_tables=len(eligible),pool_digest=digest(sorted(ids)))
+        counts[ds] = select(pool, ds, train, prior)
     return dict(counts=counts,files=sources,training_keys=digest(sorted(train)))
 
 
 if __name__ == '__main__':
     report = inventory(Path('runs'))
-    print(len(report['files']),report['counts'])
-    out = Path('runs/literature-development-20261210/unseen-inventory.json')
-    out.write_text(json.dumps(report,indent=2),encoding='utf8')
+    print(len(report['files']), {ds: v['distinct_tables'] for ds,v in report['counts'].items()})
+    out = Path('runs/literature-development-20261210/fresh-v1-screened.json')
+    with out.open('x', encoding='utf8') as stream:
+        json.dump(report, stream, indent=2)
+

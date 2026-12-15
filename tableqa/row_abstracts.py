@@ -225,7 +225,7 @@ def postprocess(sample, state, operations, ledger, cfg):
 
 
 def predict_row_qa(sample, model, cfg, checked_block=None, *, preparation_only=False,
-                   prompt_transform=None, feedback_builder=None):
+                   prompt_transform=None, feedback_builder=None, repair_serializer=None):
     """v2 入口；preparation_only 用于固定关键行的配对消融，不产生最终答案。
 
     准备模式返回 prepared 而非 ok，不能作为完整轨迹监督或成功问答入池。
@@ -297,7 +297,8 @@ def predict_row_qa(sample, model, cfg, checked_block=None, *, preparation_only=F
                 payload = json.loads(messages[1]['content'])
                 payload['repair_feedback'] = (feedback_builder(exc) if feedback_builder else
                                               {'committed': False, 'error': str(exc)[:512]})
-                messages = [messages[0], {'role': 'user', 'content': dump(payload)}]
+                content = (repair_serializer or dump)(payload)
+                messages = [messages[0], {'role': 'user', 'content': content}]
         if not state.abstracts_ready:
             raise ExecutionError('No abstraction request within operation budget')
         if not preparation_only:
