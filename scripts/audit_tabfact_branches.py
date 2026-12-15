@@ -119,8 +119,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("phase", choices=("freeze", "score"))
     args = parser.parse_args()
-    from transformers import AutoTokenizer
-    tok = AutoTokenizer.from_pretrained("runs/hitab-extension-20261117/qa-tokenizer", local_files_only=True)
+    from scripts.retained_tokenizers import load
+    tok = load("qa")
     root = ROOT / "tabfact-comparison-branches-v1"
     cohorts = {batch: inputs(batch) for batch in BATCHES}
     manifest = prepare(tok, cohorts)

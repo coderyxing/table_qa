@@ -1,11 +1,11 @@
 """Verify frozen historical QA and measure incremental effects over matrix recovery."""
 import argparse
-import hashlib
 import json
 from pathlib import Path
 
 from scripts import run_hitab_empty_paths, run_fetaqa_parallel, run_hitab_axis_support
 from scripts.historical_controls import historical
+from scripts.retained_tokenizers import load
 from tableqa.clustered import paired_accuracy, paired_freeform
 from tableqa.data import digest
 from tableqa.freeform_replay import same_freeform_report
@@ -126,12 +126,7 @@ def main():
     args = parser.parse_args()
     if not __debug__:
         raise RuntimeError("Use replay with Python assertions enabled")
-    from transformers import AutoTokenizer
-    cache = Path("runs/hitab-extension-20261117/qa-tokenizer")
-    for name, f in json.loads((cache / "verification.json").read_bytes())["files"].items():
-        if hashlib.sha256((cache / name).read_bytes()).hexdigest() != f["sha256"]:
-            raise ValueError("Local tokenizer changed")
-    tokenizer = AutoTokenizer.from_pretrained(cache, local_files_only=True)
+    tokenizer = load("qa")
     actual = PILOTS[args.pilot][0].run(args.root, "score", tokenizer)
     server = json.loads(args.server_score.read_bytes())
     matches = same_freeform_report(actual, server) if args.pilot == "parallel" else actual == server
