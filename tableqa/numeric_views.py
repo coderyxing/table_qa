@@ -86,6 +86,10 @@ def execute_numeric_view(state, operation, *, track_evidence=True):
     空域、原列值和 lineage。失败时调用者状态不变，不复活被删行。
     """
     atomic = lower_numeric_operation(operation)
+    return _execute_with_parser(state, operation, atomic, parse_numeric_view, METHOD, track_evidence)
+
+
+def _execute_with_parser(state, operation, atomic, parser, method, track_evidence):
     spec = atomic.pop('numeric_view')
     kind = atomic['op']
     column = atomic.get('column')
@@ -101,7 +105,7 @@ def execute_numeric_view(state, operation, *, track_evidence=True):
         entry = {'row_id':rid, 'source_column':column, 'source_value':row[column],
                  'source_cells':sorted(work.lineage[rid][column]), 'numeric_view':deepcopy(spec)}
         try:
-            parsed, span = parse_numeric_view(row[column], spec)
+            parsed, span = parser(row[column], spec)
         except ExecutionError as exc:
             if kind != 'filter' or atomic['cmp'] != 'is_number':
                 raise
@@ -119,7 +123,7 @@ def execute_numeric_view(state, operation, *, track_evidence=True):
     for rid, row in zip(result.row_ids, result.rows):
         del row[temporary]
         del result.lineage[rid][temporary]
-    return result, {'method':METHOD, 'operation':deepcopy(operation), 'extractions':audit,
+    return result, {'method':method, 'operation':deepcopy(operation), 'extractions':audit,
                     'semantic_correctness':'not_proven', 'range_correctness':'not_proven',
                     'internal_columns_exposed':False}
 
